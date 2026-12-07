@@ -8,9 +8,9 @@ Latest release: [v0.10.0](https://github.com/JamesMarcusAnderson/Verum-Bespoke-S
 Single backend abstraction (vbs_backend_ops_t) covering Basalt, Onyx, Flint, Slate, and CPU. Basalt (over the Vulkan driver, SPIR-V kernels) is the universal GPU path — one backend for AMD, NVIDIA, and Intel GPUs (and Apple via MoltenVK) — with automatic CPU fallback when no GPU or graphics driver is present. The same C source is rebuilt per OS, with the GPU backend selected at runtime where a driver is present. Basalt, Flint, and Slate are loaded at runtime (dlopen), not link-time locked; the engine builds and runs with no GPU libraries installed.
 ## Backend status
 Basalt is the universal path: 21 precompiled SPIR-V kernels (GLSL sources in kernels/gpu/, regenerated with kernels/build-kernels.sh) cover linear matvec (F32/F16/Q8_0/Q4_0/Q4_1/Q4_K/Q6_K/LNS8), embedding (F32/F16/Q8_0/Q4_0/Q4_1/Q4_K/Q6_K), and all seven primitive ops. Slate embedding now computes (host-staged) instead of stubbing. Onyx and Flint are the fuller paths. Backend selection is explicit and logged (`--backends` prints the probe report; `VBS_BACKEND=<name>` forces one); `./verum-slice --backend-test` runs the per-backend correctness suite and is part of `make test`.
-## From-scratch GPU drivers
+## GPU backend code
 
-`src/driver/` holds from-scratch C11 GPU drivers behind a shared driver
+`src/driver/` holds C11 GPU backend code behind a shared
 framework (`vbs_drv.c` / `vbs_drv.h`), with a native backend
 (`vbs_backend_native.c`) that plugs into the engine's backend interface.
 Vendor coverage: Turing (NVIDIA), RDNA2 (AMD), and Alchemist (Intel),
@@ -32,7 +32,7 @@ rewrite is silently different output; Strata claims to have avoided
 it, in public, at large scale. That equivalence-testing approach —
 same tokens out, across GPUs — is the standard Verum's own
 verification should meet or beat. Verum's differentiator against
-Strata stands: pure C11 (not C++/CUDA), its own GPU drivers, and a
+Strata stands: pure C11 (not C++/CUDA) and a
 recursive self-optimization loop.
 
 **The same weeks produced a wave of independent from-scratch
@@ -50,8 +50,7 @@ claims, not benchmarks. But the pattern is the point: hand-written
 kernels matching or beating llama.cpp on consumer and legacy hardware
 is now a visible movement, not one project. Garlic LLM's
 command-packet approach is the closest cousin to Verum's own
-from-scratch drivers in `src/driver/` — GPU control at the packet
-level, because no driver was shipped for the hardware.
+backend work in `src/driver/`.
 
 **The ecosystem Verum builds on also steadied itself.** llama.cpp
 hit 1.0.0 on Nov 13, 2026 — its first versioned release, with
