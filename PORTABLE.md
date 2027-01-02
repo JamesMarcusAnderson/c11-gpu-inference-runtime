@@ -64,7 +64,7 @@ A LayerNorm backward bug (missing /d) was found by that check and fixed.
 
 ## Automated daemon
 Start once, it learns on its own:
-  ./run-daemon.sh 300   # background, 300s/cycle, log daemon.log
+  sh ./run-daemon.sh 300   # background, 300s/cycle, log daemon.log
   python3 verum-daemon.py --cycles 3 --interval 2   # test run
 Each cycle: watches verum-memory.tsv for new corrections (AUTO-LEARN),
 runs --autonomous-c, every 3rd cycle runs self_edit.py, writes daemon_state.json.
