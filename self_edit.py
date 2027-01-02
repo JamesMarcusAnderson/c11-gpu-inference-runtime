@@ -1,4 +1,4 @@
-
+#!/usr/bin/env python3
 """Verum self-edit agent: the engine can ADD, UPDATE, and REMOVE its own files.
 
 Safety comes from the test gate, not from blocking the capability:

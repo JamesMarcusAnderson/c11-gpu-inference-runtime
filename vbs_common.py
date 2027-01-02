@@ -1,4 +1,4 @@
-
+#!/usr/bin/env python3
 """Shared runtime helpers for the Verum Python tools (vbs_common.py).
 
 One home for the setup every Verum Python script needs: the repo root,

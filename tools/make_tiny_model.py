@@ -1,4 +1,4 @@
-
+#!/usr/bin/env python3
 """make_tiny_model.py — generate a small, valid model file (GGUF v3 format) for testing.
 
 The weights are random (scaled small so logits stay finite); this is a
