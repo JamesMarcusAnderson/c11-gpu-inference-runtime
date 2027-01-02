@@ -47,8 +47,8 @@
 ### Verified
 - `make` clean (0 errors, 4 pre-existing warnings); `make test` and
   `make test-d` pass.
-- Real inference reproduced: Q8_0, 30.4 tok/s prefill, 18.5 tok/s
-  decode on a shared 1.5-vCPU VM.
+- Real inference reproduced (SmolLM-135M, Q8_0): 30.4 tok/s prefill, 18.5 tok/s
+  decode on a shared 1.5-vCPU VM. Current 360M figures are in BENCHMARKS.md.
 
 ### Not yet verified — the v1.0.0 gates
 - GPU backends on real hardware (Vulkan verified on Lavapipe only).

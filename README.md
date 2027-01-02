@@ -10,10 +10,12 @@ The inference pipeline:
 
 **GGUF loader → dequantizers → tokenizer → KV cache → compiler layer (graph, fusion, specializer, scheduler, planner, autotuner, profiler) → GPU kernels (SPIR-V, PTX) + AVX2 CPU path → self-optimization loop**
 
+Scope note on the compiler layer: its front end (lexer, parser, typechecker) and the graph, fusion, specializer, scheduler, planner, autotuner, and profiler stages run in the binary. Native machine-code emission is not yet implemented (`vbs_compile` reports "native emitters pending"), and the GPU backend's kernel emitter produces a structural shell with no body codegen, so it is not used for real dispatch — GPU dispatch uses the precompiled SPIR-V kernels shipped in the tree.
+
 - **One binary, many modes:** `--inspect`, `--compile`, `--benchmark`, `--generate`, `--cpu`, `--dequant`, `--sample`, `--backends`, `--backend-test`, plus training/autonomy modes (`--learn`, `--train-adapter`, `--autotune`, `--autonomy`, `--loop`, `--fuse`, `--hotbench`).
 - **Backend abstraction:** a single `vbs_backend_ops_t` interface covering the project's own from-scratch C11 GPU driver code under `src/driver/` (per-architecture encoders and shader assemblers for NVIDIA Turing, AMD RDNA2, Intel Alchemist), runtime-loaded (`dlopen`) Flint/Slate paths, an Onyx (Metal) path on macOS, and a CPU reference path with automatic fallback when no GPU driver is present.
 - **Load-time dequantization:** weights stored as Q5_0/Q5_1, Q2_K–Q8_K, or BF16 are dequantized to Q8_0 once at load; F32/F16/Q4_0/Q4_1/Q8_0 run natively.
-- **Tokenizer:** GPT-2-style byte-level BPE, verified token-for-token against the HuggingFace `tokenizers` reference, including chat special tokens.
+- **Tokenizer:** GPT-2-style byte-level BPE, written from scratch for this project, including chat special tokens.
 
 ## Self-optimization loop
 
