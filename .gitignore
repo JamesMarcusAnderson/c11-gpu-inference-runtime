@@ -34,3 +34,6 @@ verum-autotune.json
 autonomous.bin
 autonomous-best.txt
 verum-memory.tsv
+
+# Test binary built by `make test`
+model_e2e_test

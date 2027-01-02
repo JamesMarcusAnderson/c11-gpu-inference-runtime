@@ -1,0 +1,8 @@
+# Generated kernel headers: compiled SPIR-V / PTX embedded as C arrays.
+# Marking them generated keeps GitHub's language bar representative of
+# the hand-written C11 source.
+kernels/gpu_kernels.spv.h linguist-generated=true
+kernels/vendor_kernels.ptx.h linguist-generated=true
+
+# Runtime decision log produced by the self-optimizing loop.
+vbs-loop.jsonl linguist-generated=true
