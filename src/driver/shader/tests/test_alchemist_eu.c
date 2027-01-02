@@ -1,15 +1,15 @@
-/* test_alchemist_eu.c — unit tests for the Alchemist EU assembler.
- *
- * Per-instruction encoding checks: every emitted instruction's bit
- * fields are extracted straight from the dwords and checked against
- * the ISA docs (digest §6.4, §6.5, §6.8), independently of the
- * assembler's internals. Golden dword values were cross-checked
- * against a second, independent implementation of the same field
- * tables (see the report); the field-extraction checks below are
- * the primary evidence, the goldens are a second layer.
- *
- * No GPU needed: runs entirely on the CPU.
- */
+ 
+
+
+
+
+
+
+
+
+
+
+
 
 #include <stdio.h>
 #include <string.h>
@@ -17,39 +17,39 @@
 #include "test_util.h"
 #include "vbs_alchemist_eu.h"
 
-/* Field extractors — raw bit reads, independent of the assembler. */
+ 
 static uint32_t dw0op(vbs_alchemist_inst_t *i) { return i->dw[0] & 0x7Fu; }
 static uint32_t dw0exec(vbs_alchemist_inst_t *i)
 { return (i->dw[0] >> 16) & 0x7u; }
 
-/* Reconstitute a send's desc from its scattered instruction bits
- * (digest §6.5 table) and compare with the intended value. */
+ 
+
 static uint32_t send_desc(vbs_alchemist_inst_t *i)
 {
     uint32_t d = 0;
-    d |= ((i->dw[3] >> 26) & 0x3u) << 30;  /* Desc[31:30] */
-    d |= ((i->dw[2] >> 7) & 0x1u) << 29;   /* Desc[29] */
-    d |= ((i->dw[2] >> 3) & 0xFu) << 25;   /* Desc[28:25] MsgLen */
-    d |= ((i->dw[1] >> 19) & 0x1Fu) << 20; /* Desc[24:20] RespLen */
-    d |= ((i->dw[3] >> 17) & 0x1FFu) << 11;/* Desc[19:11] */
-    d |= ((i->dw[2] >> 17) & 0x7FFu);      /* Desc[10:0] */
+    d |= ((i->dw[3] >> 26) & 0x3u) << 30;   
+    d |= ((i->dw[2] >> 7) & 0x1u) << 29;    
+    d |= ((i->dw[2] >> 3) & 0xFu) << 25;    
+    d |= ((i->dw[1] >> 19) & 0x1Fu) << 20;  
+    d |= ((i->dw[3] >> 17) & 0x1FFu) << 11; 
+    d |= ((i->dw[2] >> 17) & 0x7FFu);       
     return d;
 }
 
-/* Reconstitute a send's ex_desc from its scattered bits. */
+ 
 static uint32_t send_exdesc(vbs_alchemist_inst_t *i)
 {
     uint32_t e = 0;
-    e |= ((i->dw[3] >> 28) & 0xFu) << 28;  /* ExDesc[31:28] */
-    e |= ((i->dw[3] >> 0) & 0x3u) << 26;   /* ExDesc[27:26] */
-    e |= ((i->dw[2] >> 0) & 0x3u) << 24;   /* ExDesc[25:24] */
-    e |= ((i->dw[1] >> 3) & 0x1FFFu) << 11;/* ExDesc[23:11] */
-    e |= ((i->dw[3] >> 3) & 0x1Fu) << 6;   /* ExDesc[10:6] ExtLen */
+    e |= ((i->dw[3] >> 28) & 0xFu) << 28;   
+    e |= ((i->dw[3] >> 0) & 0x3u) << 26;    
+    e |= ((i->dw[2] >> 0) & 0x3u) << 24;    
+    e |= ((i->dw[1] >> 3) & 0x1FFFu) << 11; 
+    e |= ((i->dw[3] >> 3) & 0x1Fu) << 6;    
     return e;
 }
 
-/* The standard f32 add used by several cases: add r29 = r25 + r27
- * (<8;8,1> regions). Returns the emit result. */
+ 
+
 static int emit_add_f32(vbs_alchemist_inst_t *i, uint8_t exec_enc) {
     return vbs_alchemist_emit_add(
         i, exec_enc,
@@ -64,8 +64,8 @@ static int emit_add_f32(vbs_alchemist_inst_t *i, uint8_t exec_enc) {
                          VBS_ALCHEMIST_REGION_F32_H));
 }
 
-/* The standard :uq add used by several cases: add r13 = r5 + r9
- * (UQ8 regions). Returns the emit result. */
+ 
+
 static int emit_add_uq(vbs_alchemist_inst_t *i, uint8_t exec_enc) {
     return vbs_alchemist_emit_add(
         i, exec_enc,
@@ -106,14 +106,14 @@ static void test_opcode_table(void)
           "xor opcode 0x67");
     CHECK(vbs_alchemist_opcode(VBS_ALCHEMIST_OP_CMP, &ok) == 0x70 && ok,
           "cmp opcode 0x70");
-    /* UNSOURCED entries must be refused, never emitted. */
+     
     ok = 1;
     CHECK(vbs_alchemist_opcode(VBS_ALCHEMIST_OP_MOV_ALT, &ok) == 0 &&
           !ok, "mov 0x01 UNSOURCED: lookup refuses (digest §9 item 2)");
     ok = 1;
     CHECK(vbs_alchemist_opcode(VBS_ALCHEMIST_OP_COUNT, &ok) == 0 && !ok,
           "out-of-range kind refused");
-    /* Table size matches the enum. */
+     
     CHECK(sizeof(VBS_ALCHEMIST_OPCODE_TABLE) / sizeof(VBS_ALCHEMIST_OPCODE_TABLE[0])
           == (size_t)VBS_ALCHEMIST_OP_COUNT,
           "opcode table size matches enum count");
@@ -133,7 +133,7 @@ static void test_direct_operand(void)
 
 static void test_desc_build(void)
 {
-    /* Digest §6.8 computed values, rebuilt from fields. */
+     
     CHECK(vbs_alchemist_desc_build(4, 2, 0, VBS_ALCHEMIST_MSG_A64_READ,
                                    VBS_ALCHEMIST_SIMD_MODE_16,
                                    VBS_ALCHEMIST_CMASK_R,
@@ -166,7 +166,7 @@ static void test_add_f32(void)
     vbs_alchemist_inst_t i;
     int rc;
 
-    /* add (16) r29.0<1>:f r25.0<8;8,1>:f r27.0<8;8,1>:f */
+     
     rc = emit_add_f32(&i, VBS_ALCHEMIST_EXECSIZE_16);
     CHECK(rc == 0, "add f32 emits");
     CHECK(dw0op(&i) == 0x40, "add opcode bits [6:0] == 0x40");
@@ -174,7 +174,7 @@ static void test_add_f32(void)
           "add ExecSize bits [18:16] == 4 (SIMD16)");
     CHECK(i.dw[0] == 0x00040040u,
           "add DW0 golden 0x00040040 (header bits [15:7] = 0)");
-    /* DW1: Dst r29, HorzStride 1, types :f/:f, IsImm 0. */
+     
     CHECK(((i.dw[1] >> 18) & 0x3FFFu) == 0x0741,
           "add Dst.Operand == r29 GRF");
     CHECK(((i.dw[1] >> 16) & 0x3u) == 1, "add Dst.HorzStride == 1");
@@ -185,7 +185,7 @@ static void test_add_f32(void)
     CHECK(((i.dw[1] >> 4) & 0xFu) == VBS_ALCHEMIST_TYPE_F,
           "add Dst.DataType == :f (10)");
     CHECK(i.dw[1] == 0x1D050AA0u, "add DW1 golden 0x1D050AA0");
-    /* DW2: Src1 type :f, Src0 region <8;8,1>, Src0 r25. */
+     
     CHECK(((i.dw[2] >> 24) & 0xFu) == VBS_ALCHEMIST_TYPE_F,
           "add Src1.DataType == :f");
     CHECK(((i.dw[2] >> 20) & 0xFu) == 4, "add Src0.VertStride == 4 (8 el)");
@@ -194,7 +194,7 @@ static void test_add_f32(void)
           "add Src0.Operand == r25 GRF");
     CHECK((i.dw[2] & 0x3u) == 1, "add Src0.HorzStride == 1");
     CHECK(i.dw[2] == 0x0A461905u, "add DW2 golden 0x0A461905");
-    /* DW3: Src1 region <8;8,1>, Src1 r27, reserved bits 0. */
+     
     CHECK(((i.dw[3] >> 20) & 0xFu) == 4, "add Src1.VertStride == 4");
     CHECK(((i.dw[3] >> 17) & 0x7u) == 3, "add Src1.Width == 3");
     CHECK(((i.dw[3] >> 2) & 0x3FFFu) == 0x06C1,
@@ -210,7 +210,7 @@ static void test_mov(void)
     vbs_alchemist_inst_t i;
     int rc;
 
-    /* mov (16) r3.0<1>:ud r1.0<16;16,1>:uw */
+     
     rc = vbs_alchemist_emit_mov(
         &i, VBS_ALCHEMIST_EXECSIZE_16,
         vbs_alchemist_dst(3, 0, VBS_ALCHEMIST_TYPE_UD, 1),
@@ -236,7 +236,7 @@ static void test_mov(void)
     CHECK(i.dw[1] == 0x03050120u, "mov DW1 golden 0x03050120");
     CHECK(i.dw[2] == 0x00580105u, "mov DW2 golden 0x00580105");
 
-    /* mov (8) r5:uq = r3:ud — the SIMD8 :uq conversion. */
+     
     rc = vbs_alchemist_emit_mov(
         &i, VBS_ALCHEMIST_EXECSIZE_8,
         vbs_alchemist_dst(5, 0, VBS_ALCHEMIST_TYPE_UQ, 1),
@@ -249,7 +249,7 @@ static void test_mov(void)
     CHECK(i.dw[1] == 0x05050230u, "mov-uq DW1 golden 0x05050230");
     CHECK(i.dw[2] == 0x00460305u, "mov-uq DW2 golden 0x00460305");
 
-    /* mov (8) r9:uq = r2.0<0;1,0>:uq — scalar broadcast. */
+     
     rc = vbs_alchemist_emit_mov(
         &i, VBS_ALCHEMIST_EXECSIZE_8,
         vbs_alchemist_dst(9, 0, VBS_ALCHEMIST_TYPE_UQ, 1),
@@ -269,7 +269,7 @@ static void test_shl_imm(void)
     vbs_alchemist_inst_t i;
     int rc;
 
-    /* shl (16) r3.0<1>:ud r3.0<8;8,1>:ud 2:ud */
+     
     rc = vbs_alchemist_emit_shl_imm(
         &i, VBS_ALCHEMIST_EXECSIZE_16,
         vbs_alchemist_dst(3, 0, VBS_ALCHEMIST_TYPE_UD, 1),
@@ -294,7 +294,7 @@ static void test_add_uq(void)
     vbs_alchemist_inst_t i;
     int rc;
 
-    /* add (8) r13.0<1>:uq r5.0<4;4,1>:uq r9.0<4;4,1>:uq */
+     
     rc = emit_add_uq(&i, VBS_ALCHEMIST_EXECSIZE_8);
     CHECK(rc == 0, "add :uq SIMD8 emits");
     CHECK(((i.dw[2] >> 20) & 0xFu) == 3, "add-uq VertStride == 3 (4 el)");
@@ -310,7 +310,7 @@ static void test_send_load(void)
     vbs_alchemist_inst_t i;
     int rc;
 
-    /* send (16) r25:dc1 r13, null, desc 0x08246EFF, ex_desc 0 */
+     
     rc = vbs_alchemist_emit_send(&i, VBS_ALCHEMIST_EXECSIZE_16,
                                  VBS_ALCHEMIST_SFID_DP_DC1, 25, 13,
                                  VBS_ALCHEMIST_REG_NULL,
@@ -344,7 +344,7 @@ static void test_send_load(void)
     CHECK(i.dw[1] == 0x19140000u, "send load DW1 golden 0x19140000");
     CHECK(i.dw[2] == 0xCDFE0D24u, "send load DW2 golden 0xCDFE0D24");
     CHECK(i.dw[3] == 0x011A0000u, "send load DW3 golden 0x011A0000");
-    /* The desc fields themselves, from the digest §6.8 breakdown. */
+     
     CHECK(((VBS_ALCHEMIST_DESC_A64_READ_SIMD16 >> 25) & 0xFu) == 4,
           "read desc MsgLen == 4 (SIMD16 x 8B addresses = 4 GRFs)");
     CHECK(((VBS_ALCHEMIST_DESC_A64_READ_SIMD16 >> 20) & 0x1Fu) == 2,
@@ -366,7 +366,7 @@ static void test_send_store(void)
     vbs_alchemist_inst_t i;
     int rc;
 
-    /* send (16) null:dc1 r21, r29, desc 0x08066EFF, ex_desc 0x80 */
+     
     rc = vbs_alchemist_emit_send(&i, VBS_ALCHEMIST_EXECSIZE_16,
                                  VBS_ALCHEMIST_SFID_DP_DC1,
                                  VBS_ALCHEMIST_REG_NULL, 21, 29,
@@ -397,7 +397,7 @@ static void test_send_eot(void)
     vbs_alchemist_inst_t i;
     int rc;
 
-    /* send (1) null:gtwy r112, null, desc 0x02000000, EOT */
+     
     rc = vbs_alchemist_emit_send(&i, VBS_ALCHEMIST_EXECSIZE_1,
                                  VBS_ALCHEMIST_SFID_GATEWAY,
                                  VBS_ALCHEMIST_REG_NULL, 112,
@@ -423,27 +423,27 @@ static void test_send_rules(void)
 {
     vbs_alchemist_inst_t i;
 
-    /* EOT with a GRF destination: forbidden (Vol 2a, p.1254). */
+     
     CHECK(vbs_alchemist_emit_send(&i, VBS_ALCHEMIST_EXECSIZE_1,
                                   VBS_ALCHEMIST_SFID_GATEWAY, 25, 112,
                                   VBS_ALCHEMIST_REG_NULL,
                                   VBS_ALCHEMIST_DESC_EOT, 0, 1) != 0,
           "EOT with GRF dst refused");
-    /* EOT with a source outside r112-r127: forbidden (p.1255). */
+     
     CHECK(vbs_alchemist_emit_send(&i, VBS_ALCHEMIST_EXECSIZE_1,
                                   VBS_ALCHEMIST_SFID_GATEWAY,
                                   VBS_ALCHEMIST_REG_NULL, 50,
                                   VBS_ALCHEMIST_REG_NULL,
                                   VBS_ALCHEMIST_DESC_EOT, 0, 1) != 0,
           "EOT with src0 r50 refused (must be r112-r127)");
-    /* Null dst with nonzero Response Length: forbidden. */
+     
     CHECK(vbs_alchemist_emit_send(&i, VBS_ALCHEMIST_EXECSIZE_16,
                                   VBS_ALCHEMIST_SFID_DP_DC1,
                                   VBS_ALCHEMIST_REG_NULL, 13,
                                   VBS_ALCHEMIST_REG_NULL,
                                   VBS_ALCHEMIST_DESC_A64_READ_SIMD16, 0, 0)
           != 0, "null dst + RespLen 2 refused");
-    /* Null src1 with nonzero Extended Message Length: forbidden. */
+     
     CHECK(vbs_alchemist_emit_send(&i, VBS_ALCHEMIST_EXECSIZE_16,
                                   VBS_ALCHEMIST_SFID_DP_DC1,
                                   VBS_ALCHEMIST_REG_NULL, 21,
@@ -457,11 +457,11 @@ static void test_alu_rules(void)
 {
     vbs_alchemist_inst_t i;
 
-    /* SIMD16 :uq add: ILLEGAL — ExecSize * 8 = 128 > 64
-     * (Vol 9, p.387). The assembler must refuse it. */
+     
+
     CHECK(emit_add_uq(&i, VBS_ALCHEMIST_EXECSIZE_16) != 0,
           "SIMD16 :uq add refused (ExecSize*n <= 64, Vol 9 p.387)");
-    /* SIMD16 :uq mov: same rule. */
+     
     CHECK(vbs_alchemist_emit_mov(
               &i, VBS_ALCHEMIST_EXECSIZE_16,
               vbs_alchemist_dst(5, 0, VBS_ALCHEMIST_TYPE_UQ, 1),
@@ -470,7 +470,7 @@ static void test_alu_rules(void)
                                VBS_ALCHEMIST_REGION_F32_W,
                                VBS_ALCHEMIST_REGION_F32_H)) != 0,
           "SIMD16 :uq mov refused (ExecSize*n <= 64)");
-    /* Width 16 with ExecSize 8: Width must be <= ExecSize. */
+     
     CHECK(vbs_alchemist_emit_mov(
               &i, VBS_ALCHEMIST_EXECSIZE_8,
               vbs_alchemist_dst(3, 0, VBS_ALCHEMIST_TYPE_UD, 1),
@@ -479,7 +479,7 @@ static void test_alu_rules(void)
                                VBS_ALCHEMIST_REGION_UW16_W,
                                VBS_ALCHEMIST_REGION_UW16_H)) != 0,
           "Width 16 > ExecSize 8 refused (Vol 2b, p.78)");
-    /* Register out of range. */
+     
     CHECK(vbs_alchemist_emit_mov(
               &i, VBS_ALCHEMIST_EXECSIZE_8,
               vbs_alchemist_dst(200, 0, VBS_ALCHEMIST_TYPE_UD, 1),
@@ -501,8 +501,8 @@ static void test_nop_serialize(void)
     CHECK(i.dw[0] == 0x60 && i.dw[1] == 0 && i.dw[2] == 0 && i.dw[3] == 0,
           "nop == opcode 0x60, all else 0");
 
-    /* Serialization: DW0 first, little-endian; byte 0 is the
-     * opcode (Vol 9, p.469). */
+     
+
     rc = emit_add_f32(&i, VBS_ALCHEMIST_EXECSIZE_16);
     CHECK(rc == 0, "add for serialize emits");
     vbs_alchemist_serialize(&i, bytes);

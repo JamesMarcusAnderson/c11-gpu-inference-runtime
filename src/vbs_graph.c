@@ -1,14 +1,14 @@
-/* vbs_graph.c — derive an execution graph from a model file.
- *
- * Each tensor gets a role from its name (lowercased, substring
- * matched), and each role maps to an operation kind. Tensors whose
- * role cannot be determined are skipped — unless they are matrices,
- * in which case the whole model is refused: a matrix the engine
- * cannot name is a matrix it cannot execute, and silently dropping
- * it would change the model's math. The graph's fingerprint is a
- * SHA-256 over every node's kind, id, and geometry, so two models
- * that compile to the same graph have the same fingerprint.
- */
+ 
+
+
+
+
+
+
+
+
+
+
 
 #include "vbs_graph.h"
 #include "vbs_sha256.h"
@@ -33,12 +33,12 @@ typedef enum {
     ROLE_PROJECTION
 } tensor_role_t;
 
-/* One substring rule: if the lowercased name contains `needle`, the
- * tensor has `role`. Rules are tried in table order and the first
- * match wins, so the order below is part of the behavior (e.g.
- * "attn_output" must reach the "output" rule before the
- * "attn_output" rule — the former wins and the tensor becomes a
- * projection, matching the original classifier). */
+ 
+
+
+
+
+
 typedef struct {
     const char *needle;
     tensor_role_t role;
@@ -89,9 +89,9 @@ static tensor_role_t classify_tensor(const char *name) {
     return ROLE_UNKNOWN;
 }
 
-/* The op kind a role executes as. Most roles are plain linear maps;
- * only embedding, normalization, convolution, and state-space get
- * their own kinds. */
+ 
+
+
 static vbs_op_kind_t kind_for_role(tensor_role_t role) {
     switch (role) {
     case ROLE_EMBED: return VBS_OP_EMBEDDING;

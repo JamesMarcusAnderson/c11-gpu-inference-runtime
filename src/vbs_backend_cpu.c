@@ -1,17 +1,17 @@
-/* vbs_backend_cpu.c — CPU fallback backend.
- *
- * This is the backend the engine falls back to when no GPU is
- * present. It is NOT a hollow shell: every op it advertises computes
- * correct results on host memory, using the shared reference math
- * in vbs_host_math.h (the same formulas the vendor kernels
- * implement).
- *
- * Device model: "device" memory IS host memory. alloc_buffer
- * returns a buffer whose internal_handle == host_ptr, so the
- * bridge's device handles dereference directly as host pointers.
- * Copies are memcpy. init() always succeeds: a host CPU is always
- * present.
- */
+ 
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 #include "vbs_backend.h"
 #include "vbs_host_math.h"
@@ -25,10 +25,10 @@
 static vbs_device_t g_cpu_device;
 static bool g_cpu_ready = false;
 
-/* Pipeline handles (vbs_host_linear_pipeline_t /
- * vbs_host_prim_pipeline_t) and the compile_* wrappers live in
- * vbs_host_math.h, shared with the Slate backend; this file only
- * delegates with its own label. */
+ 
+
+
+
 
 static bool cpu_init(void) {
     if (g_cpu_ready) return true;
@@ -88,8 +88,8 @@ static bool cpu_copy_to_device(vbs_buffer_t *dst, const void *src,
 static bool cpu_copy_to_host(void *dst, const vbs_buffer_t *src,
                              size_t bytes) {
     if (!dst || !src) return false;
-    /* The bridge sometimes passes a stack wrapper whose host_ptr is
-     * NULL but whose internal_handle is the real pointer. */
+     
+
     const void *p = src->host_ptr ? src->host_ptr : src->internal_handle;
     if (!p) return false;
     if (dst != p) memcpy(dst, p, bytes);
@@ -120,8 +120,8 @@ static void *cpu_compile_primitive_pipeline(vbs_device_t *dev,
                                                err_buf, err_cap);
 }
 
-/* Resolve a buffer's host pointer, tolerating the bridge's stack
- * wrappers (host_ptr NULL, internal_handle set). */
+ 
+
 static const void *buffer_host_ptr(const vbs_buffer_t *b) {
     return b->host_ptr ? b->host_ptr : b->internal_handle;
 }
@@ -136,10 +136,10 @@ static bool cpu_dispatch_linear_tile(
     (void)copied_bytes;
     vbs_host_linear_pipeline_t *p = (vbs_host_linear_pipeline_t *)pipeline;
     if (!p || !wp || !in || !out) return false;
-    /* Two calling conventions, both supported:
-     *  - slice executor: ws->host_ptr holds the packed tile.
-     *  - bridge (VRAM path): ws is NULL; wp->internal_handle IS the
-     *    resident packed tensor (host memory on this backend). */
+     
+
+
+
     const uint8_t *packed = NULL;
     if (ws && ws->host_ptr)
         packed = (const uint8_t *)ws->host_ptr;
@@ -162,9 +162,9 @@ static bool cpu_dispatch_primitive(vbs_device_t *dev, void *pipeline,
     vbs_host_prim_pipeline_t *pp = (vbs_host_prim_pipeline_t *)pipeline;
     if (!pp || !args) return false;
 
-    /* Canonical bridge arg order (vbs_specializer_bridge.h). Buffer
-     * args carry host pointers on this backend (internal_handle).
-     * Argument counts must match exactly. */
+     
+
+
     switch (pp->base.kind) {
     case VBS_OP_EMBEDDING: {
         if (n_args != 4) return false;
@@ -224,7 +224,7 @@ static bool cpu_dispatch_primitive(vbs_device_t *dev, void *pipeline,
                            sh.nqh, sh.nkh, sh.hd, sh.scale);
         return true;
     }
-    case VBS_OP_ACTIVATION: { /* silu_mul: gate, up, out, n */
+    case VBS_OP_ACTIVATION: {  
         if (n_args != 4) return false;
         const float *gate = (const float *)args[0].value;
         const float *up = (const float *)args[1].value;
@@ -234,7 +234,7 @@ static bool cpu_dispatch_primitive(vbs_device_t *dev, void *pipeline,
         vbs_host_silu_mul(gate, up, o, n);
         return true;
     }
-    case VBS_OP_ELEMENTWISE: { /* add: a, b, out, n */
+    case VBS_OP_ELEMENTWISE: {  
         if (n_args != 4) return false;
         const float *a = (const float *)args[0].value;
         const float *b = (const float *)args[1].value;
@@ -250,7 +250,7 @@ static bool cpu_dispatch_primitive(vbs_device_t *dev, void *pipeline,
 }
 
 static void cpu_synchronize(vbs_device_t *dev) {
-    (void)dev; /* CPU execution is synchronous by definition. */
+    (void)dev;  
 }
 
 const vbs_backend_ops_t g_vbs_cpu_backend = {

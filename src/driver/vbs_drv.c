@@ -1,20 +1,20 @@
-/* vbs_drv.c — Verum native GPU driver framework: core implementation.
- *
- * Pure C11; the core (registry, VA allocator, command buffers,
- * launch validation) runs on any machine. The vendor-shared Linux
- * helpers at the bottom (ioctl wrapper, GEM/syncobj handling,
- * render-node scanning) are Linux-gated and degrade gracefully
- * elsewhere, so the file still compiles on any platform. The vendor
- * ops tables are the only part that touches a kernel interface
- * beyond those shared helpers.
- *
- * Built-in vendors (compiled into the library) are auto-registered
- * on first probe (see register_builtin_vendors below), so a caller
- * that only uses vbs_drv_probe_all sees every supported GPU without
- * naming vendors. Explicit registration (vbs_drv_<family>_register)
- * stays available and is idempotent, so backends may still register
- * vendors directly — the engine backend registers Turing that way.
- */
+ 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 #include "vbs_drv.h"
 #include "vbs_drv_alchemist.h"
@@ -23,9 +23,9 @@
 #include <stdlib.h>
 #include <string.h>
 
-/* Linux DRM helpers (at the bottom) need the kernel headers; they
- * are absent on other platforms, where the helpers degrade to
- * no-ops or clean failures. */
+ 
+
+
 #if defined(__linux__)
 #  include <errno.h>
 #  include <fcntl.h>
@@ -42,9 +42,9 @@
 #  endif
 #endif
 
-/* ------------------------------------------------------------------ */
-/* Status strings                                                      */
-/* ------------------------------------------------------------------ */
+ 
+ 
+ 
 
 const char *vbs_drv_status_string(vbs_drv_status_t st) {
     switch (st) {
@@ -62,16 +62,16 @@ const char *vbs_drv_status_string(vbs_drv_status_t st) {
     }
 }
 
-/* ------------------------------------------------------------------ */
-/* VA allocator — first-fit free list with coalescing                  */
-/* ------------------------------------------------------------------ */
+ 
+ 
+ 
 
 static bool is_pow2_u64(uint64_t v) {
     return v != 0 && (v & (v - 1)) == 0;
 }
 
 static uint64_t align_up_u64(uint64_t v, uint64_t align) {
-    /* align is a power of two (checked by callers). */
+     
     return (v + align - 1) & ~(align - 1);
 }
 
@@ -97,27 +97,27 @@ vbs_drv_status_t vbs_drv_va_alloc(vbs_drv_va_space_t *va, uint64_t size,
         uint64_t blk_addr = va->free_blocks[i].addr;
         uint64_t blk_size = va->free_blocks[i].size;
         uint64_t aligned = align_up_u64(blk_addr, align);
-        if (aligned < blk_addr) continue; /* alignment overflowed */
-        uint64_t head = aligned - blk_addr; /* bytes skipped for alignment */
+        if (aligned < blk_addr) continue;  
+        uint64_t head = aligned - blk_addr;  
         if (head > blk_size) continue;
-        if (blk_size - head < size) continue; /* does not fit */
+        if (blk_size - head < size) continue;  
         uint64_t tail_addr = aligned + size;
         uint64_t tail_size = blk_size - head - size;
         *out_addr = aligned;
         if (head == 0 && tail_size == 0) {
-            /* Block consumed exactly: remove it. */
+             
             memmove(&va->free_blocks[i], &va->free_blocks[i + 1],
                     (va->free_count - i - 1) * sizeof(va->free_blocks[0]));
             va->free_count--;
         } else if (head == 0) {
-            /* Allocation at the block start: shrink from the front. */
+             
             va->free_blocks[i].addr = tail_addr;
             va->free_blocks[i].size = tail_size;
         } else if (tail_size == 0) {
-            /* Allocation at the block end: shrink from the back. */
+             
             va->free_blocks[i].size = head;
         } else {
-            /* Allocation in the middle: split into head + tail. */
+             
             if (va->free_count >= VBS_DRV_VA_MAX_BLOCKS)
                 return VBS_DRV_ERR_NO_MEMORY;
             memmove(&va->free_blocks[i + 2], &va->free_blocks[i + 1],
@@ -138,8 +138,8 @@ vbs_drv_status_t vbs_drv_va_free(vbs_drv_va_space_t *va,
     if (!va || !va->ready || size == 0 || addr < va->base ||
         addr - va->base > va->size || size > va->size - (addr - va->base))
         return VBS_DRV_ERR_INVALID_ARG;
-    /* The range must not overlap any existing free block (a double
-     * free or a range that was never allocated). */
+     
+
     for (size_t i = 0; i < va->free_count; i++) {
         uint64_t b0 = va->free_blocks[i].addr;
         uint64_t b1 = b0 + va->free_blocks[i].size;
@@ -148,7 +148,7 @@ vbs_drv_status_t vbs_drv_va_free(vbs_drv_va_space_t *va,
     }
     if (va->free_count >= VBS_DRV_VA_MAX_BLOCKS)
         return VBS_DRV_ERR_NO_MEMORY;
-    /* Insert sorted by address, then coalesce with neighbors. */
+     
     size_t at = va->free_count;
     while (at > 0 && va->free_blocks[at - 1].addr > addr) {
         va->free_blocks[at] = va->free_blocks[at - 1];
@@ -157,7 +157,7 @@ vbs_drv_status_t vbs_drv_va_free(vbs_drv_va_space_t *va,
     va->free_blocks[at].addr = addr;
     va->free_blocks[at].size = size;
     va->free_count++;
-    /* Merge with the next block. */
+     
     if (at + 1 < va->free_count &&
         va->free_blocks[at].addr + va->free_blocks[at].size ==
             va->free_blocks[at + 1].addr) {
@@ -166,7 +166,7 @@ vbs_drv_status_t vbs_drv_va_free(vbs_drv_va_space_t *va,
                 (va->free_count - at - 2) * sizeof(va->free_blocks[0]));
         va->free_count--;
     }
-    /* Merge with the previous block. */
+     
     if (at > 0 &&
         va->free_blocks[at - 1].addr + va->free_blocks[at - 1].size ==
             va->free_blocks[at].addr) {
@@ -178,9 +178,9 @@ vbs_drv_status_t vbs_drv_va_free(vbs_drv_va_space_t *va,
     return VBS_DRV_OK;
 }
 
-/* ------------------------------------------------------------------ */
-/* Command-buffer container                                            */
-/* ------------------------------------------------------------------ */
+ 
+ 
+ 
 
 vbs_drv_status_t vbs_drv_cmdbuf_init(vbs_drv_cmdbuf_t *cb,
                                      size_t capacity_words) {
@@ -221,16 +221,16 @@ void vbs_drv_cmdbuf_reset(vbs_drv_cmdbuf_t *cb) {
     if (cb) cb->count = 0;
 }
 
-/* ------------------------------------------------------------------ */
-/* Vendor registry and device table                                    */
-/* ------------------------------------------------------------------ */
+ 
+ 
+ 
 
 static const vbs_drv_ops_t *g_vendors[VBS_DRV_MAX_VENDORS];
 static size_t g_vendor_count;
 
 typedef struct {
     const vbs_drv_ops_t *ops;
-    size_t vendor_index; /* index within that vendor's probe results */
+    size_t vendor_index;  
     vbs_drv_device_info_t info;
 } vbs_drv_found_t;
 
@@ -244,18 +244,18 @@ vbs_drv_status_t vbs_drv_register_ops(const vbs_drv_ops_t *ops) {
         !ops->synchronize)
         return VBS_DRV_ERR_INVALID_ARG;
     for (size_t i = 0; i < g_vendor_count; i++)
-        if (g_vendors[i] == ops) return VBS_DRV_OK; /* idempotent */
+        if (g_vendors[i] == ops) return VBS_DRV_OK;  
     if (g_vendor_count >= VBS_DRV_MAX_VENDORS)
         return VBS_DRV_ERR_NO_MEMORY;
     g_vendors[g_vendor_count++] = ops;
     return VBS_DRV_OK;
 }
 
-/* Auto-register the vendors compiled into this library, once.
- * Each vendor adds one line here when it lands (Alchemist added
- * 2026-11-17; RDNA 2 adds its line the same way). Registration is
- * idempotent, so an explicit vbs_drv_<family>_register() call
- * before or after the first probe is harmless. */
+ 
+
+
+
+
 static bool g_builtins_registered;
 
 static void register_builtin_vendors(void) {
@@ -276,8 +276,8 @@ vbs_drv_status_t vbs_drv_probe_all(vbs_drv_device_info_t *infos, size_t cap,
         vbs_drv_device_info_t tmp[VBS_DRV_MAX_DEVICES];
         size_t n = 0;
         vbs_drv_status_t st = g_vendors[v]->probe(tmp, room, &n);
-        if (st != VBS_DRV_OK) continue; /* one vendor failing must not
-                                         * hide another vendor's devices */
+        if (st != VBS_DRV_OK) continue;  
+
         for (size_t i = 0; i < n && g_found_count < VBS_DRV_MAX_DEVICES; i++) {
             g_found[g_found_count].ops = g_vendors[v];
             g_found[g_found_count].vendor_index = i;
@@ -316,9 +316,9 @@ void vbs_drv_close(vbs_drv_device_t *dev) {
     free(dev);
 }
 
-/* ------------------------------------------------------------------ */
-/* Buffers                                                             */
-/* ------------------------------------------------------------------ */
+ 
+ 
+ 
 
 vbs_drv_status_t vbs_drv_alloc_buffer(vbs_drv_device_t *dev, size_t size,
                                       uint32_t flags, vbs_drv_buffer_t **out) {
@@ -390,8 +390,8 @@ vbs_drv_status_t vbs_drv_copy_to_host(void *dst,
                                       size_t bytes) {
     if (!dst || !src || bytes == 0 || bytes > src->size)
         return VBS_DRV_ERR_INVALID_ARG;
-    /* The const cast is safe: map/cpu_begin do not modify buffer
-     * contents, only the vendor's coherency state. */
+     
+
     vbs_drv_buffer_t *mut = (vbs_drv_buffer_t *)src;
     vbs_drv_status_t st = vbs_drv_map_buffer(mut);
     if (st != VBS_DRV_OK) return st;
@@ -403,9 +403,9 @@ vbs_drv_status_t vbs_drv_copy_to_host(void *dst,
     return VBS_DRV_OK;
 }
 
-/* ------------------------------------------------------------------ */
-/* Submission, fences, launch, synchronize                             */
-/* ------------------------------------------------------------------ */
+ 
+ 
+ 
 
 vbs_drv_status_t vbs_drv_submit(vbs_drv_device_t *dev,
                                 const vbs_drv_cmdbuf_t *cb,
@@ -421,7 +421,7 @@ vbs_drv_status_t vbs_drv_fence_wait(vbs_drv_device_t *dev,
                                     vbs_drv_fence_t fence,
                                     uint32_t timeout_ms) {
     if (!dev || !dev->ops) return VBS_DRV_ERR_INVALID_ARG;
-    if (fence == VBS_DRV_FENCE_NONE) return VBS_DRV_OK; /* nothing to wait on */
+    if (fence == VBS_DRV_FENCE_NONE) return VBS_DRV_OK;  
     return dev->ops->fence_wait(dev, fence, timeout_ms);
 }
 
@@ -441,11 +441,11 @@ vbs_drv_status_t vbs_drv_submit_and_wait(vbs_drv_device_t *dev,
     return st;
 }
 
-/* Shared launch validation: every vendor gets the same checks, so a
- * bad description fails identically on every driver. The shape
- * checks and the semaphore check are separate functions because
- * one encoder (RDNA 2) declines semaphores outright (NOT_SUPPORTED)
- * rather than validating them, while the others validate them. */
+ 
+
+
+
+
 vbs_drv_status_t vbs_drv_validate_launch_desc(
     const vbs_drv_launch_desc_t *desc) {
     if (!desc || !desc->code || desc->code->gpu_va == 0 ||
@@ -504,9 +504,9 @@ vbs_drv_status_t vbs_drv_synchronize(vbs_drv_device_t *dev) {
     return dev->ops->synchronize(dev);
 }
 
-/* ------------------------------------------------------------------ */
-/* Shared helpers for the vendor drivers                               */
-/* ------------------------------------------------------------------ */
+ 
+ 
+ 
 
 void vbs_drv_note_error(char *buf, size_t cap, const char *what,
                         int errnum) {
@@ -529,7 +529,7 @@ int vbs_drv_ioctl(int fd, unsigned long req, void *arg) {
     return r < 0 ? -errno : 0;
 #else
     (void)fd; (void)req; (void)arg;
-    return -1; /* no kernel interface on this platform */
+    return -1;  
 #endif
 }
 
@@ -584,8 +584,8 @@ vbs_drv_status_t vbs_drv_syncobj_wait(int fd, uint32_t handle,
     sw.handles = (uint64_t)(uintptr_t)&h;
     sw.count_handles = 1;
     sw.flags = 0;
-    /* timeout_ms == 0 waits forever (INT64_MAX ns); otherwise
-     * convert ms to ns. */
+     
+
     sw.timeout_nsec = timeout_ms == 0
         ? (int64_t)0x7fffffffffffffffLL
         : (int64_t)timeout_ms * 1000000LL;
@@ -615,14 +615,14 @@ void vbs_drv_syncobj_destroy(int fd, uint32_t handle) {
 #endif
 }
 
-/* Platform-fallback ops: every operation reports "no device". One
- * shared implementation serves every family; only the `name`
- * string differs per table. */
+ 
+
+
 static vbs_drv_status_t unavailable_probe(vbs_drv_device_info_t *infos,
                                           size_t cap, size_t *count) {
     (void)infos; (void)cap;
     if (!count) return VBS_DRV_ERR_INVALID_ARG;
-    *count = 0; /* no device can exist without the kernel interface */
+    *count = 0;  
     return VBS_DRV_OK;
 }
 
@@ -719,12 +719,12 @@ vbs_drv_status_t vbs_drv_scan_render_nodes(
         snprintf(path, sizeof(path), "/dev/dri/renderD%d",
                  first_node + n);
         int fd = open(path, O_RDWR);
-        if (fd < 0) continue; /* node absent or not accessible */
-        /* SAFETY: never issue a vendor ioctl to a node before
-         * confirming it belongs to that vendor's kernel driver.
-         * Ioctl numbers are per-driver, so sending one to the
-         * wrong driver could do something unintended.
-         * DRM_IOCTL_VERSION is generic and safe on every node. */
+        if (fd < 0) continue;  
+         
+
+
+
+
         char drv_name[32];
         struct drm_version ver;
         memset(&ver, 0, sizeof(ver));

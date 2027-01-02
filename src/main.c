@@ -1,18 +1,18 @@
-/* main.c — verum-slice command line.
- *
- * One binary, many modes. Each mode is a small command implemented in
- * its own function below; main() only parses arguments, checks that
- * the mode got what it needs, and dispatches. Modes that need a model
- * share one engine setup (auto-config, then vbs_engine_create); modes
- * that do not (training toys, self-checks, tuning) run standalone.
- *
- * Exit codes: 0 success, 1 runtime failure, 2 compile/generation
- * failure, 64 usage error (bad or missing arguments).
- *
- * Timing uses vbs_now_sec() from vbs_port.h directly throughout —
- * there is no local time wrapper. Token-ID lists are split with the
- * engine's own vbs_strtok_r (POSIX strtok_r does not exist on MSVC).
- */
+ 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 #include "vbs_engine.h"
 #include "vbs_learn.h"
@@ -41,8 +41,8 @@
 #include <ctype.h>
 #include <math.h>
 
-/* Everything the argument parser collects. Defaults live in
- * options_init(); the parser only overwrites what the user gave. */
+ 
+
 typedef struct {
     const char *mode;
     const char *model_path;
@@ -135,7 +135,7 @@ static void usage(void) {
     );
 }
 
-/* The mode flags. The LAST one on the command line wins. */
+ 
 static const char *const k_modes[] = {
     "--inspect", "--compile", "--benchmark", "--generate", "--autonomy",
     "--prune", "--evolve", "--learn", "--train-adapter", "--train-block",
@@ -150,7 +150,7 @@ static bool is_mode_flag(const char *arg) {
     return false;
 }
 
-/* Modes that run without a model file. Every other mode needs one. */
+ 
 static bool mode_needs_model(const char *mode) {
     static const char *const k_model_free[] = {
         "--learn", "--train-adapter", "--train-block", "--train-tiny",
@@ -162,8 +162,8 @@ static bool mode_needs_model(const char *mode) {
     return true;
 }
 
-/* Fetch the value after a flag, or NULL if there is none. Advances *i
- * past the value when one is present. */
+ 
+
 static const char *next_value(int argc, const char *argv[], int *i) {
     if (*i + 1 >= argc) return NULL;
     return argv[++(*i)];
@@ -187,8 +187,8 @@ static void parse_args(int argc, const char *argv[], cli_options_t *o) {
             o->window_mib = (size_t)strtoull(val, NULL, 10);
             o->have_window = 1;
         } else if (strcmp(arg, "--tokens") == 0 && (val = next_value(argc, argv, &i))) {
-            /* --tokens sets both counts: --benchmark/--autonomy read
-               bench_tokens, --generate/--cpu read max_gen_tokens. */
+             
+
             o->bench_tokens = (size_t)strtoull(val, NULL, 10);
             o->max_gen_tokens = o->bench_tokens;
         } else if (strcmp(arg, "--tokenizer") == 0 && (val = next_value(argc, argv, &i))) {
@@ -237,16 +237,16 @@ static void parse_args(int argc, const char *argv[], cli_options_t *o) {
         } else if (arg[0] != '-') {
             o->model_path = arg;
         }
-        /* Anything else is ignored: unknown flags are not errors. */
+         
     }
 }
 
-/* Singularity fitness, model-agnostic, no hardcoded model/GPU/backend:
- * negative log-likelihood of the next true token under the model's own
- * logits. Fitness = 1 / (1 + NLL), bounded in (0, 1]: lower NLL means
- * higher fitness. Works for any model, vocab, or backend, because it
- * only uses that model's own logits. Returns -1 on bad input;
- * otherwise fills *nll_out and returns the fitness. */
+ 
+
+
+
+
+
 static double nll_fitness(const float *logits, size_t vocab_size,
                           uint32_t true_token, double *nll_out) {
     if (!logits || vocab_size == 0) return -1.0;
@@ -262,8 +262,8 @@ static double nll_fitness(const float *logits, size_t vocab_size,
     return 1.0 / (1.0 + (-log_prob));
 }
 
-/* Split a comma-separated list of token ids ("1,2,3") into out[].
- * Returns the number parsed; 0 if the text is empty or has no numbers. */
+ 
+
 static size_t parse_token_ids(const char *text, uint32_t *out, size_t cap) {
     char buf[1024];
     size_t n = 0;
@@ -277,8 +277,8 @@ static size_t parse_token_ids(const char *text, uint32_t *out, size_t cap) {
     return n;
 }
 
-/* An empty prompt still needs one token to run: BOS (id 1).
- * Returns n, or 1 after writing BOS into ids[0] when n is 0. */
+ 
+
 static size_t prompt_or_bos(uint32_t *ids, size_t n) {
     if (n == 0) {
         ids[0] = 1;
@@ -287,11 +287,11 @@ static size_t prompt_or_bos(uint32_t *ids, size_t n) {
     return n;
 }
 
-/* One --fuse generation round: reset the model, feed the prompt,
- * generate up to n_gen greedy tokens into out_tokens. Returns the
- * token count and writes the generation-only elapsed seconds to
- * *sec_out (prompt feeding is excluded; it is identical for both
- * paths). Returns 0 on error. */
+ 
+
+
+
+
 static size_t fuse_round(vbs_cpu_model_t *cm, const uint32_t *prompt_ids,
                          size_t n_prompt, size_t n_gen, uint32_t *out_tokens,
                          double *sec_out, char *err, size_t err_cap) {
@@ -316,9 +316,9 @@ static size_t fuse_round(vbs_cpu_model_t *cm, const uint32_t *prompt_ids,
     return n;
 }
 
-/* ------------------------------------------------------------------ */
-/* Model-free modes                                                    */
-/* ------------------------------------------------------------------ */
+ 
+ 
+ 
 
 static int cmd_learn(const cli_options_t *o) {
     if (!o->prompt_text || !o->correct_text) {
@@ -335,9 +335,9 @@ static int cmd_learn(const cli_options_t *o) {
 }
 
 static int cmd_train_text(const cli_options_t *o) {
-    /* Real text, not just a pattern: train next-char prediction on
-     * the user's --prompt text, repeated. Vocab = 32 (char % 32),
-     * context 3. This is still a tiny model, not a real LLM. */
+     
+
+
     const char *txt = o->prompt_text ? o->prompt_text : "hello world ";
     int n = (int)strlen(txt);
     if (n < 4) {
@@ -361,14 +361,14 @@ static int cmd_train_text(const cli_options_t *o) {
         if (ep == 0 || ep + 1 == o->train_epochs || (ep + 1) % 100 == 0)
             printf("text epoch %zu loss=%.4f\n", ep + 1, loss);
     }
-    /* Generate 20 chars starting from the first 3. */
+     
     int ctx[3] = { (unsigned char)txt[0] % 32, (unsigned char)txt[1] % 32,
                    (unsigned char)txt[2] % 32 };
     printf("text generate: ");
     for (int i = 0; i < 3; i++) printf("%c", txt[i]);
     for (int step = 0; step < 20; step++) {
         int nxt = vbs_block_predict(blk, ctx);
-        /* Map the token back: find a char in txt with that token, else '?'. */
+         
         char out = '?';
         for (int i = 0; i < n; i++)
             if ((unsigned char)txt[i] % 32 == nxt) { out = txt[i]; break; }
@@ -453,9 +453,9 @@ static int cmd_autonomous_c(void) {
 }
 
 static int cmd_train_tiny(const cli_options_t *o) {
-    /* End-to-end tiny LLM: learn a repeating pattern, then generate.
-     * Pattern: 1,2,3,5 repeating, vocab 8, context 3. Train on every
-     * window in the pattern, then greedy-generate from 1,2,3. */
+     
+
+
     static const int k_pattern[12] = { 1, 2, 3, 5, 1, 2, 3, 5, 1, 2, 3, 5 };
     vbs_block_t *blk = vbs_block_create(8, 16, 3, 32, 12345u);
     printf("before: predict [1,2,3] -> %d (want 5)\n",
@@ -489,8 +489,8 @@ static int cmd_train_tiny(const cli_options_t *o) {
 }
 
 static int cmd_train_block(const cli_options_t *o) {
-    /* Task: memorize [1,2,3] -> 5, vocab 8, d 16, hidden 32.
-     * If backprop is wrong, loss will not go to near 0. */
+     
+
     vbs_block_t *blk = vbs_block_create(8, 16, 3, 32, 12345u);
     printf("train-block lr=%.4f (from self_tune.h unless --lr given)\n", o->train_lr);
     int toks[3] = { 1, 2, 3 };
@@ -558,12 +558,12 @@ static int cmd_sample(const cli_options_t *o) {
     return 0;
 }
 
-/* --dequant: verify the quant decode path for every known type, using
- * hand-built blocks with exact expected values. A zero block cannot
- * catch a layout error (every field reads 0 either way) — that is how
- * the Q4_K / Q5_K scale-position bug survived until a real model was
- * run. Each block below puts nonzero scales at the type's real offsets
- * and checks exact decoded values. */
+ 
+
+
+
+
+
 static int cmd_dequant(void) {
     static const struct {
         vbs_model_type_t type;
@@ -585,7 +585,7 @@ static int cmd_dequant(void) {
                vbs_dequant_supported(k_types[i].type) ? "yes" : "no");
     }
 
-    /* Q4_0 known block: scale 0.5, nibbles i / 15-i. */
+     
     {
         uint8_t blk[18] = { 0 };
         ((uint16_t *)blk)[0] = vbs_f32_to_f16(0.5f);
@@ -600,7 +600,7 @@ static int cmd_dequant(void) {
             printf("dequant: Q4_0 OK 32 values\n");
         }
     }
-    /* Q8_0 known block: scale 0.125, quants i*7-80. */
+     
     {
         uint8_t blk[34] = { 0 };
         ((uint16_t *)blk)[0] = vbs_f32_to_f16(0.125f);
@@ -614,7 +614,7 @@ static int cmd_dequant(void) {
             printf("dequant: Q8_0 OK 32 values\n");
         }
     }
-    /* Q2_K: d=2, dmin=0, scales 0x01 (scale 1, min 0), qs[0]=0xE4. */
+     
     {
         uint8_t blk[84] = { 0 };
         for (int i = 0; i < 16; i++) blk[i] = 0x01;
@@ -630,7 +630,7 @@ static int cmd_dequant(void) {
             printf("dequant: Q2_K OK 256 values\n");
         }
     }
-    /* Q3_K: d=2, scales 0 (-> -32 each), hmask all set, qs[0]=0xE4. */
+     
     {
         uint8_t blk[110] = { 0 };
         for (int i = 0; i < 32; i++) blk[i] = 0xFF;
@@ -646,13 +646,13 @@ static int cmd_dequant(void) {
             printf("dequant: Q3_K OK 256 values\n");
         }
     }
-    /* Q4_K: d=2, dmin=1 FIRST (offset 0), sub-block scales (2,1),(3,0). */
+     
     {
         uint8_t blk[144] = { 0 };
         ((uint16_t *)blk)[0] = vbs_f32_to_f16(2.0f);
         ((uint16_t *)blk)[1] = vbs_f32_to_f16(1.0f);
         blk[4] = 2; blk[8] = 1; blk[5] = 3; blk[9] = 0;
-        blk[16] = 0x21; /* element 0 nibble 1, element 32 nibble 2 */
+        blk[16] = 0x21;  
         float y[256];
         int n = vbs_dequant_block(VBS_MODEL_TYPE_Q4_K, blk, y);
         if (n != 256 || fabsf(y[0] - 3.0f) > 1e-6f ||
@@ -663,13 +663,13 @@ static int cmd_dequant(void) {
             printf("dequant: Q4_K OK 256 values\n");
         }
     }
-    /* Q5_K: same scales as Q4_K, plus qh high bit on element 0. */
+     
     {
         uint8_t blk[176] = { 0 };
         ((uint16_t *)blk)[0] = vbs_f32_to_f16(2.0f);
         ((uint16_t *)blk)[1] = vbs_f32_to_f16(1.0f);
         blk[4] = 2; blk[8] = 1; blk[5] = 3; blk[9] = 0;
-        blk[16] = 0x01; /* qh[0] bit 0: element 0 gains +16 */
+        blk[16] = 0x01;  
         blk[48] = 0x21;
         float y[256];
         int n = vbs_dequant_block(VBS_MODEL_TYPE_Q5_K, blk, y);
@@ -681,7 +681,7 @@ static int cmd_dequant(void) {
             printf("dequant: Q5_K OK 256 values\n");
         }
     }
-    /* Q6_K: d=2, scales[0]=3, scales[2]=1, ql[0]=0x21, ql[32]=0x05. */
+     
     {
         uint8_t blk[210] = { 0 };
         blk[192] = 3; blk[194] = 1; blk[0] = 0x21; blk[32] = 0x05;
@@ -696,7 +696,7 @@ static int cmd_dequant(void) {
             printf("dequant: Q6_K OK 256 values\n");
         }
     }
-    /* Q8_K: f32 d=0.25, quants i-128, correct per-16 bsums. */
+     
     {
         uint8_t blk[292] = { 0 };
         float d = 0.25f;
@@ -721,9 +721,9 @@ static int cmd_dequant(void) {
     return fails ? 1 : 0;
 }
 
-/* ------------------------------------------------------------------ */
-/* CPU / loop / tuning modes                                           */
-/* ------------------------------------------------------------------ */
+ 
+ 
+ 
 
 static int cmd_cpu(const cli_options_t *o) {
     if (!o->tokenizer_path) {
@@ -805,7 +805,7 @@ static int cmd_cpu(const cli_options_t *o) {
 }
 
 static int cmd_loop(const cli_options_t *o) {
-    /* Recursive loop: live session + unsupervised optimization. */
+     
     uint32_t prompt_ids[64];
     size_t n_prompt = prompt_or_bos(prompt_ids, parse_token_ids(o->prompt_ids_text, prompt_ids, 64));
     size_t tokens_per_iter = o->loop_tokens_per_iter ?
@@ -836,10 +836,10 @@ static int cmd_loop(const cli_options_t *o) {
 }
 
 static int cmd_hotbench(const cli_options_t *o) {
-    /* Benchmark every hot-kernel variant at fixed shapes (the tiny
-     * model's shapes: 1408x512, 512x512, 256x512) and report the
-     * fastest correct variant per type. Candidates are benched in an
-     * isolated child, exactly like the loop does. */
+     
+
+
+
     static const vbs_bench_shape_t k_shapes[3] = {
         { 1408, 512 }, { 512, 512 }, { 256, 512 }
     };
@@ -881,7 +881,7 @@ static int cmd_hotbench(const cli_options_t *o) {
     {
         char cmd[1400];
         snprintf(cmd, sizeof(cmd), "mkdir -p %s", work);
-        if (system(cmd) != 0) { /* non-fatal; compile will fail loudly */ }
+        if (system(cmd) != 0) {   }
     }
     for (size_t ci = 0; ci < vbs_loop_candidate_count(); ci++) {
         const vbs_candidate_t *cand = vbs_loop_candidate(ci);
@@ -940,9 +940,9 @@ static int cmd_hotbench(const cli_options_t *o) {
         printf("\n");
         if (correct) {
             for (int t = 0; t < VBS_HOT_NTYPES; t++) {
-                /* Best is by ratio measured in the same child run,
-                 * with paired-win evidence scaled to the win size
-                 * (same two-tier rule as the loop's accept gate). */
+                 
+
+
                 double ratio = (base_ns[t] > 0 && ns[t] > 0) ?
                                ns[t] / base_ns[t] : 1.0;
                 int enough_wins = (ratio < 0.80) ? (wins[t] >= 4) : (wins[t] >= 5);
@@ -973,13 +973,13 @@ static int cmd_hotbench(const cli_options_t *o) {
 }
 
 static int cmd_fuse(const cli_options_t *o) {
-    /* Fused FFN: build/load the model-specialized fused kernel, then
-     * interleave reference and fused generation rounds on the same
-     * prompt (3 each) and compare the MINIMUM round time of each
-     * side. Single-shot timing on a shared VM is too noisy to resolve
-     * a ~15% end-to-end effect: min-of-3 interleaved rounds is the
-     * same discipline the loop's benchmark uses. Token sequences from
-     * every round must match the first reference round exactly. */
+     
+
+
+
+
+
+
     uint32_t prompt_ids[64];
     size_t n_prompt = prompt_or_bos(prompt_ids, parse_token_ids(o->prompt_ids_text, prompt_ids, 64));
     char ferr[1024] = { 0 };
@@ -997,8 +997,8 @@ static int cmd_fuse(const cli_options_t *o) {
         vbs_cpu_close(cm);
         return 1;
     }
-    /* Build/load the fused kernel first; reference rounds disable it
-     * via vbs_fuse_set_enabled(false) without unloading. */
+     
+
     if (!vbs_fuse_build_and_load(o->model_path, o->fuse_cache_dir, ferr, sizeof(ferr))) {
         fprintf(stderr, "fuse: %s\n", ferr);
         free(ref_tokens);
@@ -1085,12 +1085,12 @@ static int cmd_tune_show(void) {
     return 0;
 }
 
-/* ------------------------------------------------------------------ */
-/* Engine modes (need a loaded model)                                  */
-/* ------------------------------------------------------------------ */
+ 
+ 
+ 
 
-/* Load the tokenizer for an engine mode, or print the error and
- * return NULL. The caller owns the engine and destroys it. */
+ 
+
 static tokenizer_t *load_tokenizer_or_fail(const cli_options_t *o,
                                            vbs_engine_t *engine,
                                            const char *mode) {
@@ -1110,8 +1110,8 @@ static tokenizer_t *load_tokenizer_or_fail(const cli_options_t *o,
     return tok;
 }
 
-/* Compile the engine for a mode, or print the error, free the
- * tokenizer, destroy the engine, and return false. */
+ 
+
 static bool compile_or_fail(vbs_engine_t *engine, tokenizer_t *tok,
                             char *err_buf, size_t err_cap) {
     if (vbs_engine_compile(engine, err_buf, err_cap)) return true;
@@ -1189,8 +1189,8 @@ static int cmd_generate(const cli_options_t *o, vbs_engine_t *engine,
     if (!tok) return 1;
     if (!compile_or_fail(engine, tok, err_buf, err_cap)) return 2;
 
-    /* A learned correction for this prompt, if one exists, becomes
-     * part of the prompt the model sees. */
+     
+
     char recalled[4096] = { 0 };
     double recall_score = vbs_learn_recall(o->memory_path, o->prompt_text,
                                            recalled, sizeof recalled);
@@ -1252,16 +1252,16 @@ static int cmd_generate(const cli_options_t *o, vbs_engine_t *engine,
 
 static int cmd_autonomy(const cli_options_t *o, vbs_engine_t *engine,
                         char *err_buf, size_t err_cap) {
-    /* PGAE Phase 1: the engine owns the generation loop; main only
-     * waits, then decodes. --tokens sets max generation tokens when
-     * given, otherwise 64. */
+     
+
+
     tokenizer_t *tok = load_tokenizer_or_fail(o, engine, "--autonomy");
     if (!tok) return 1;
     if (!compile_or_fail(engine, tok, err_buf, err_cap)) return 2;
     uint32_t prompt_tokens[2048];
     size_t n_prompt = prompt_or_bos(prompt_tokens, tokenizer_encode(tok, o->prompt_text, prompt_tokens, 2048));
-    /* bench_tokens defaults to 128, so a user who did not pass
-     * --tokens gets 64 here, matching --generate. */
+     
+
     size_t max_gen = (o->bench_tokens != 128) ? o->bench_tokens : o->max_gen_tokens;
     uint32_t eos_id = (uint32_t)tokenizer_eos_id(tok);
     if (tokenizer_eos_id(tok) < 0) eos_id = VBS_PGAE_EOS_NONE;
@@ -1297,8 +1297,8 @@ static int cmd_autonomy(const cli_options_t *o, vbs_engine_t *engine,
     return 0;
 }
 
-/* Revert one layer's trial prune: restore its energy to 1.0 and
- * recompile. The caller checks err_buf for a recompile failure. */
+ 
+
 static void hydra_revert_layer(vbs_engine_t *engine, size_t layer,
                                char *err_buf, size_t err_cap) {
     g_vbs_layer_energy[layer] = 1.0f;
@@ -1308,13 +1308,13 @@ static void hydra_revert_layer(vbs_engine_t *engine, size_t layer,
 
 static int cmd_prune(const cli_options_t *o, vbs_engine_t *engine,
                      char *err_buf, size_t err_cap) {
-    /* Hydra-NLL pruning loop: measure baseline NLL on the user's own
-     * prompt, then trial-prune each distinct transformer layer by
-     * layer number (not plan index: plan index != blk.<L>), recompile,
-     * and re-measure. Keep if the NLL delta is under threshold, else
-     * revert and recompile. The specializer already skips by layer
-     * number when energy < 0.0001, so no new specializer hook is
-     * added here. */
+     
+
+
+
+
+
+
     tokenizer_t *tok = load_tokenizer_or_fail(o, engine, "--prune");
     if (!tok) return 1;
     if (!compile_or_fail(engine, tok, err_buf, err_cap)) return 2;
@@ -1396,9 +1396,9 @@ static int cmd_evolve(const cli_options_t *o, vbs_engine_t *engine,
     if (!tok) return 1;
     if (!compile_or_fail(engine, tok, err_buf, err_cap)) return 2;
 
-    /* Output projection: the plan node named "output" that is not
-     * "output_norm". This is more precise than assuming the last
-     * plan slot is the output projection. */
+     
+
+
     size_t out_idx = engine->plan->n_plans;
     for (size_t i = 0; i < engine->plan->n_plans; i++) {
         const vbs_node_t *nd = engine->plan->plans[i].node;
@@ -1440,11 +1440,11 @@ static int cmd_evolve(const cli_options_t *o, vbs_engine_t *engine,
     int rc = 0;
     for (int epoch = 0; epoch < 20; epoch++) {
         vbs_engine_reset_energy();
-        /* Real fitness: NLL + next-token accuracy on the user's own
-         * prompt, any model, any vocab. After each prompt token,
-         * logits predict the next prompt token. A prompt with fewer
-         * than 2 tokens has no prediction to score, so fitness is 0
-         * in that case, not a fake score. */
+         
+
+
+
+
         double nll_sum = 0.0;
         size_t nll_count = 0;
         size_t acc_correct = 0;
@@ -1464,9 +1464,9 @@ static int cmd_evolve(const cli_options_t *o, vbs_engine_t *engine,
         double avg_nll = nll_count ? (nll_sum / (double)nll_count) : 0.0;
         double acc = nll_count ? ((double)acc_correct / (double)nll_count) : 0.0;
         double fitness = nll_count ? (1.0 / (1.0 + avg_nll)) : 0.0;
-        /* Accuracy is a gate, not a replacement: a mutation that
-         * lowers NLL but collapses accuracy is not kept, because
-         * fitness alone can be gamed by a narrow distribution. */
+         
+
+
         printf("Epoch %02d | NLL: %.4f | Acc: %.2f | Fitness: %.4f | ",
                epoch, avg_nll, acc, fitness);
 
@@ -1474,7 +1474,7 @@ static int cmd_evolve(const cli_options_t *o, vbs_engine_t *engine,
             printf("[KEEP MUTATION]\n");
             global_best_fitness = fitness;
             global_best_acc = acc;
-            /* Snapshot the current (kept) weights, for a real revert. */
+             
             if (out_is_f32 && out_block && out_block->data) {
                 if (!best_snapshot || best_snapshot_bytes != out_block->size) {
                     free(best_snapshot);
@@ -1521,28 +1521,28 @@ static int cmd_evolve(const cli_options_t *o, vbs_engine_t *engine,
     return rc;
 }
 
-/* ------------------------------------------------------------------ */
-/* Entry point                                                         */
-/* ------------------------------------------------------------------ */
+ 
+ 
+ 
 
 int main(int argc, const char *argv[]) {
-    /* Model-free diagnostics first, so they work with one argument.
-     * The first of these flags on the command line wins. */
+     
+
     for (int i = 1; i < argc; i++) {
         if (strcmp(argv[i], "--help") == 0 || strcmp(argv[i], "-h") == 0) {
             usage();
             return 0;
         }
         if (strcmp(argv[i], "--backends") == 0) {
-            /* Reports which backends were compiled in and, by probing
-             * each backend's own init(), whether a usable device is
-             * present right now. Needs no model file and no GPU, so
-             * it is safe on CI and on a machine with no GPU at all.
-             * A backend with no device is reported as "available: no",
-             * not as an error, so this mode always exits 0 once the
-             * report itself was produced. The report lives in
-             * vbs_backend_select.c so the order matches engine
-             * selection. */
+             
+
+
+
+
+
+
+
+
             vbs_backend_probe_all();
             return 0;
         }
@@ -1565,8 +1565,8 @@ int main(int argc, const char *argv[]) {
         return 64;
     }
 
-    /* Standalone modes: no engine, no model needed (except --cpu and
-     * --loop/--fuse, which open the model themselves). */
+     
+
     if (strcmp(o.mode, "--learn") == 0) return cmd_learn(&o);
     if (strcmp(o.mode, "--train-text") == 0) return cmd_train_text(&o);
     if (strcmp(o.mode, "--autotune") == 0) return cmd_autotune(&o);
@@ -1582,9 +1582,9 @@ int main(int argc, const char *argv[]) {
     if (strcmp(o.mode, "--fuse") == 0) return cmd_fuse(&o);
     if (strcmp(o.mode, "--tune-show") == 0) return cmd_tune_show();
 
-    /* Engine modes: any PC, any config — if the user did not give
-     * --window-mib, autotune this machine first and use its
-     * window/backend. Override with --window-mib. */
+     
+
+
     if (!o.have_window && o.model_path) {
         vbs_autotune_t acfg;
         vbs_autotune_run(o.autotune_path, &acfg);

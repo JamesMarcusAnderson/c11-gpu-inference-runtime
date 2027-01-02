@@ -1,7 +1,7 @@
-// matvec_q4_k.comp — y[row] = dot(w[row, :], x[...]) with Q4_K
-// weights, unpacked on the fly (unpack_q4k). Each lane covers
-// elements lane, lane+32, ..., lane+224 of every 256-element block.
-// Bindings: 0=w (u32 words over packed bytes), 1=x (f32), 2=y (f32).
+ 
+ 
+ 
+ 
 #version 450
 #extension GL_GOOGLE_include_directive : enable
 layout(set = 0, binding = 0) readonly buffer W { uint w_words[]; };

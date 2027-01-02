@@ -1,8 +1,8 @@
-/* test_util.h — tiny shared harness for the driver unit tests.
- *
- * CHECK prints only failures; each test prints a summary line and
- * exits 0 on "ALL PASS", 1 otherwise. No framework, no dependencies.
- */
+ 
+
+
+
+
 
 #ifndef VBS_DRV_TEST_UTIL_H
 #define VBS_DRV_TEST_UTIL_H
@@ -47,4 +47,4 @@ static int g_fails;
     return g_fails == 0 ? 0 : 1; \
 } while (0)
 
-#endif /* VBS_DRV_TEST_UTIL_H */
+#endif  

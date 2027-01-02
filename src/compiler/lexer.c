@@ -1,15 +1,15 @@
-/* lexer.c
- * Verum-Bespoke-Singularity embedded C11 compiler — lexer / tokenizer.
- *
- * Tokenizes the C11 subset the LLM is permitted to generate:
- *   - Types:       void, int, float, double, char, size_t, const, static
- *   - Control:     if, else, for, while, return
- *   - Operators:   + - * / % = == != < > <= >= && || ! & | ^ ~ << >>
- *   - Literals:    integer, float, string
- *   - Punctuation: ( ) { } [ ] , ; .
- *
- * No preprocessor. No #include. No macros. The LLM is the optimizer.
- */
+ 
+
+
+
+
+
+
+
+
+
+
+
 
 #include "../../include/vbs_compiler.h"
 #include <string.h>
@@ -17,7 +17,7 @@
 #include <ctype.h>
 #include <stdio.h>
 
-/* Keyword table: word -> token kind, in declaration order. */
+ 
 typedef struct {
     const char *word;
     vbs_tok_kind_t kind;
@@ -40,7 +40,7 @@ static const keyword_entry_t k_keywords[] = {
     { NULL,     TOK_EOF    },
 };
 
-/* Two-character operator table: first char, second char, kind. */
+ 
 typedef struct {
     char first, second;
     vbs_tok_kind_t kind;
@@ -64,7 +64,7 @@ static const duo_entry_t k_duos[] = {
     { '-', '>', TOK_ARROW       },
 };
 
-/* Lexer state: a cursor over the source plus line/column tracking. */
+ 
 struct vbs_lexer {
     const char *src;
     size_t      pos;
@@ -87,7 +87,7 @@ void vbs_lexer_destroy(vbs_lexer_t *l) {
     free(l);
 }
 
-/* Look at the current / next character without consuming ('\0' at EOF). */
+ 
 static inline char cur_char(vbs_lexer_t *l) {
     return (l->pos < l->len) ? l->src[l->pos] : '\0';
 }
@@ -95,7 +95,7 @@ static inline char next_char(vbs_lexer_t *l) {
     return (l->pos + 1 < l->len) ? l->src[l->pos + 1] : '\0';
 }
 
-/* Consume one character, tracking line and column. */
+ 
 static inline char take_char(vbs_lexer_t *l) {
     char c = l->src[l->pos++];
     if (c == '\n') {
@@ -145,8 +145,8 @@ static vbs_token_t make_token(vbs_lexer_t *l, vbs_tok_kind_t kind,
     return t;
 }
 
-/* Number literal: digits, optional fraction, optional exponent,
- * optional f/F suffix. Any of the last three makes it a float. */
+ 
+
 static vbs_token_t lex_number(vbs_lexer_t *l) {
     const char *start = l->src + l->pos;
     int is_float = 0;
@@ -172,8 +172,8 @@ static vbs_token_t lex_number(vbs_lexer_t *l) {
     return make_token(l, is_float ? TOK_FLOAT_LIT : TOK_INT_LIT, start, len);
 }
 
-/* Identifier or keyword: letters, digits, underscores; keywords
- * are matched by exact length + bytes against the table. */
+ 
+
 static vbs_token_t lex_ident(vbs_lexer_t *l) {
     const char *start = l->src + l->pos;
     while (l->pos < l->len &&
@@ -189,21 +189,21 @@ static vbs_token_t lex_ident(vbs_lexer_t *l) {
     return make_token(l, TOK_IDENT, start, len);
 }
 
-/* String literal: from the opening quote to the closing quote;
- * a backslash escapes the next character (including a quote). */
+ 
+
 static vbs_token_t lex_string(vbs_lexer_t *l) {
     const char *start = l->src + l->pos;
-    take_char(l); /* opening " */
+    take_char(l);  
     while (l->pos < l->len && cur_char(l) != '"') {
         if (cur_char(l) == '\\') take_char(l);
         take_char(l);
     }
-    if (l->pos < l->len) take_char(l); /* closing " */
+    if (l->pos < l->len) take_char(l);  
     return make_token(l, TOK_STRING_LIT, start,
                       (size_t)(l->src + l->pos - start));
 }
 
-/* Single-character operators and punctuation. */
+ 
 static vbs_tok_kind_t single_char_kind(char c) {
     switch (c) {
         case '(': return TOK_LPAREN;
@@ -247,7 +247,7 @@ vbs_token_t vbs_lexer_next(vbs_lexer_t *l) {
     take_char(l);
     char n = cur_char(l);
 
-    /* Two-character operators take priority over single chars. */
+     
     for (size_t i = 0; i < sizeof(k_duos) / sizeof(k_duos[0]); i++) {
         if (c == k_duos[i].first && n == k_duos[i].second) {
             take_char(l);

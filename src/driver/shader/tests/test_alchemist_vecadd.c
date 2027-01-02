@@ -1,10 +1,10 @@
-/* test_alchemist_vecadd.c — unit tests for the Alchemist vector-add
- * kernel: binary layout, register map, launch descriptors
- * (interface descriptor + walker fields), inline-data layout, and
- * the listing generator.
- *
- * No GPU needed: runs entirely on the CPU.
- */
+ 
+
+
+
+
+
+
 
 #include <stdio.h>
 #include <string.h>
@@ -12,8 +12,8 @@
 #include "test_util.h"
 #include "vbs_alchemist_vecadd.h"
 
-/* Expected opcode + ExecSize-encoding sequence for the 21
- * instructions (digest §6.9 order). */
+ 
+
 static const uint8_t EXPECT_OP[VBS_ALCHEMIST_VECADD_NUM_INSTS] = {
     0x61, 0x69, 0x61, 0x61, 0x61, 0x61, 0x40, 0x40,
     0x61, 0x61, 0x40, 0x40, 0x61, 0x61, 0x40, 0x40,
@@ -46,7 +46,7 @@ static void test_build(void)
     CHECK(VBS_ALCHEMIST_VECADD_CODE_SIZE % 16 == 0,
           "code size is a multiple of 16 (whole instructions)");
     CHECK(code[0] == 0x61, "first byte is the mov opcode (0x61)");
-    /* Serialized bytes match the instruction dwords. */
+     
     for (i = 0; i < VBS_ALCHEMIST_VECADD_NUM_INSTS; i++) {
         uint32_t w0 = (uint32_t)code[16 * i]
             | ((uint32_t)code[16 * i + 1] << 8)
@@ -54,13 +54,13 @@ static void test_build(void)
             | ((uint32_t)code[16 * i + 3] << 24);
         CHECK(w0 == a[i].dw[0], "serialized DW0 matches inst %u", i);
     }
-    /* Opcode + ExecSize sequence. */
+     
     for (i = 0; i < VBS_ALCHEMIST_VECADD_NUM_INSTS; i++) {
         CHECK((a[i].dw[0] & 0x7Fu) == EXPECT_OP[i],
               "inst %u opcode == 0x%02x", i, EXPECT_OP[i]);
         CHECK(((a[i].dw[0] >> 16) & 0x7u) == EXPECT_EXEC[i],
               "inst %u ExecSize enc == %u", i, EXPECT_EXEC[i]);
-        /* No instruction uses compaction or predication. */
+         
         CHECK(((a[i].dw[0] >> 29) & 0x1u) == 0,
               "inst %u CmptCtrl == 0 (native 128-bit)", i);
         CHECK(((a[i].dw[0] >> 24) & 0xFu) == 0,
@@ -76,10 +76,10 @@ static void test_register_map(void)
     uint32_t op;
 
     CHECK(vbs_alchemist_vecadd_insts(a) == 0, "kernel assembles (regs)");
-    /* Inst 0 reads the local IDs from R1 (DW2 Src0.Operand). */
+     
     op = (a[0].dw[2] >> 2) & 0x3FFFu;
     CHECK(op == ((1u << 6) | 1u), "inst 0 src0 == r1 (local IDs)");
-    /* Broadcast subregs: A base at R2.0, B at R2.8, C at R2.16. */
+     
     op = (a[4].dw[2] >> 2) & 0x3FFFu;
     CHECK(op == ((2u << 6) | (0u << 1) | 1u),
           "inst 4 broadcast src == r2.0 (A base)");
@@ -89,32 +89,32 @@ static void test_register_map(void)
     op = (a[12].dw[2] >> 2) & 0x3FFFu;
     CHECK(op == ((2u << 6) | (16u << 1) | 1u),
           "inst 12 broadcast src == r2.16 (C base)");
-    /* Load A: dst r25, src0 r13. */
+     
     CHECK(((a[16].dw[1] >> 24) & 0xFFu) == 25, "load A dst == r25");
     CHECK(((a[16].dw[2] >> 8) & 0xFFu) == 13, "load A src0 == r13");
-    /* Load B: dst r27, src0 r17. */
+     
     CHECK(((a[17].dw[1] >> 24) & 0xFFu) == 27, "load B dst == r27");
     CHECK(((a[17].dw[2] >> 8) & 0xFFu) == 17, "load B src0 == r17");
-    /* F32 add: dst r29, src0 r25, src1 r27. */
+     
     CHECK((((a[18].dw[1] >> 18) & 0x3FFFu) >> 6) == 29,
           "fadd dst == r29");
     CHECK((((a[18].dw[2] >> 2) & 0x3FFFu) >> 6) == 25,
           "fadd src0 == r25");
     CHECK((((a[18].dw[3] >> 2) & 0x3FFFu) >> 6) == 27,
           "fadd src1 == r27");
-    /* Store: dst null, src0 r21 (addresses), src1 r29 (data). */
+     
     CHECK(((a[19].dw[1] >> 18) & 0x1u) == 0, "store dst == null");
     CHECK(((a[19].dw[2] >> 8) & 0xFFu) == 21, "store src0 == r21");
     CHECK(((a[19].dw[3] >> 8) & 0xFFu) == 29, "store src1 == r29");
-    /* EOT: dst null, src0 r112, EOT bit set, SFID Gateway. */
+     
     CHECK(((a[20].dw[1] >> 18) & 0x1u) == 0, "EOT dst == null");
     CHECK(((a[20].dw[2] >> 8) & 0xFFu) == 112, "EOT src0 == r112");
     CHECK(((a[20].dw[1] >> 2) & 0x1u) == 1, "EOT bit set");
     CHECK(((a[20].dw[2] >> 28) & 0xFu) == VBS_ALCHEMIST_SFID_GATEWAY,
           "EOT SFID == Gateway (3)");
-    /* The kernel is the last instruction: nothing follows EOT. */
+     
     CHECK(VBS_ALCHEMIST_VECADD_NUM_INSTS == 21, "21 instructions total");
-    /* Register map sanity: regions do not overlap. */
+     
     CHECK(VBS_ALCHEMIST_VECADD_R_OFF + 2 <= VBS_ALCHEMIST_VECADD_R_OFF_UQ,
           "offset regs end before offset-UQ regs");
     CHECK(VBS_ALCHEMIST_VECADD_R_OFF_UQ + 4 <= VBS_ALCHEMIST_VECADD_R_BASE,
@@ -157,16 +157,16 @@ static void test_idd(void)
     CHECK(((idd[5] >> 31) & 0x1u) == 0, "IDD DW5 BTD mode == 0");
     CHECK(idd[6] == 0 && idd[7] == 0, "IDD DW6-7 == 0");
 
-    /* 64-bit pointer split across DW0-1. */
+     
     rc = vbs_alchemist_vecadd_idd(idd, 0x100000040ULL, 1);
     CHECK(rc == 0, "IDD builds (64-bit offset)");
     CHECK(idd[0] == 0x40 && idd[1] == 1,
           "IDD DW0-1 split a 64-bit pointer correctly");
-    /* Unaligned offsets are masked to 64 bytes. */
+     
     rc = vbs_alchemist_vecadd_idd(idd, 0x1003, 1);
     CHECK(rc == 0, "IDD builds (unaligned offset)");
     CHECK(idd[0] == 0x1000, "IDD masks the pointer to 64-byte alignment");
-    /* Thread-count bounds: [1,64] (digest §5.1). */
+     
     CHECK(vbs_alchemist_vecadd_idd(idd, 0x1000, 0) != 0,
           "IDD rejects 0 threads");
     CHECK(vbs_alchemist_vecadd_idd(idd, 0x1000, 65) != 0,
@@ -192,7 +192,7 @@ static void test_walker_fields(void)
     CHECK((dw4 & 0x3FFFFu) == 0x20000u,
           "walker bits [17:0]: only Message SIMD set, rest 0");
 
-    /* DW6 (Local Maxima): X count = T*16, Y/Z = 0. */
+     
     CHECK(vbs_alchemist_vecadd_walker_dw6(16) == 255,
           "walker DW6 for 16 threads == 255 (256 work items)");
     CHECK(vbs_alchemist_vecadd_walker_dw6(1) == 15,
@@ -203,9 +203,9 @@ static void test_walker_fields(void)
           "walker DW6 rejects 0 threads");
     CHECK(vbs_alchemist_vecadd_walker_dw6(65) == 0,
           "walker DW6 rejects 65 threads");
-    /* LWS = (Xmax+1) <= 1024 for every valid thread count, and the
-     * dispatch-count rule (SIMTSize)*(N-1) < LWS <= (SIMTSize)*N
-     * (digest §4.8) holds exactly (LWS = 16*N). */
+     
+
+
     for (t = 1; t <= 64; t++) {
         dw6 = vbs_alchemist_vecadd_walker_dw6(t);
         CHECK((dw6 & 0x3FFu) + 1 <= 1024, "LWS <= 1024 for T=%u", t);
@@ -259,7 +259,7 @@ static void test_listing(void)
         if (*p == '\n')
             lines++;
     }
-    /* 6 header lines + 21 instruction lines. */
+     
     CHECK(lines == 27, "listing has 27 lines (6 header + 21 inst), got %u",
           lines);
     CHECK(strstr(buf, "0x0000") != NULL, "listing starts at 0x0000");
@@ -270,8 +270,8 @@ static void test_listing(void)
     CHECK(strstr(buf, "EOT") != NULL, "listing marks EOT");
     CHECK(strstr(buf, "0x08246EFF") != NULL,
           "listing shows the load desc");
-    /* Every instruction line carries its encoding: spot-check the
-     * F32 add's DW0 (0x00040040) appears on the 0x0120 line. */
+     
+
     CHECK(strstr(buf, "0x0120") != NULL, "listing has the 0x0120 line");
     for (i = 0; i < VBS_ALCHEMIST_VECADD_NUM_INSTS; i++) {
         char addr[16];

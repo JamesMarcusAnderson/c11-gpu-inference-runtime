@@ -1,19 +1,19 @@
-# Tests for the Turing shader path (SASS assembler + vecadd kernel).
-# Standalone build: needs only a C11 compiler. No GPU, no CUDA
-# toolkit, no hardware access — every test is encoding logic.
-#
-#   make        build + run all tests
-#   make list   regenerate ../vecadd-listing.txt from the assembler
-#   make clean  remove build artifacts
+
+
+
+
+
+
+
 
 CC ?= cc
 CFLAGS := -std=c11 -Wall -Wextra -Werror -O2 -I.. -I../..
-# QMD checks reuse the sibling Turing driver's builder (pure C11,
-# no ioctls) plus the framework command-buffer helpers it links
-# against; both live one directory up. vbs_drv.c auto-registers
-# the Alchemist driver on first probe (register_builtin_vendors),
-# so the Alchemist sources must link here too or the build fails
-# with an undefined reference to vbs_drv_alchemist_register.
+
+
+
+
+
+
 DRV_SRCS := ../../vbs_drv_turing_enc.c ../../vbs_drv.c \
 	../../vbs_drv_alchemist_enc.c ../../vbs_drv_alchemist.c
 

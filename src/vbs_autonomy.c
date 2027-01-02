@@ -1,11 +1,11 @@
-/* vbs_autonomy.c — self-directed training loop.
- *
- * Trains a small block on every 3-token window of a repeating
- * pattern until the average loss falls below the target, or the
- * epoch budget runs out. The loop watches for stalls: if the loss
- * fails to improve by more than 1e-4 for 50 epochs in a row, the
- * learning rate is halved. If the rate falls below 0.001 the loop
- * gives up — further training at that rate would not move the loss. */
+ 
+
+
+
+
+
+
+
 
 #include "vbs_autonomy.h"
 #include <stdio.h>

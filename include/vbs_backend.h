@@ -1,12 +1,12 @@
-/* vbs_backend.h — the backend interface every compute device
- * speaks: devices, buffers, pipelines, and dispatch. The CPU
- * fallback, the GPU backend, and the vendor backends all publish
- * one vbs_backend_ops_t table through this header, and the engine
- * only ever talks to that table.
- *
- * The declarations here are the engine's interface contract, so
- * they are kept exactly; the commentary is new.
- */
+ 
+
+
+
+
+
+
+
+
 #ifndef VBS_BACKEND_H
 #define VBS_BACKEND_H
 
@@ -19,14 +19,14 @@
 extern "C" {
 #endif
 
-/* The four vendor-speaking backends carry Verum-native names — the
- * assay stones (Verum is truth; a touchstone is the stone truth is
- * assayed on). Basalt: the universal path. Flint: the struck-kernel
- * path. Slate: the host-staged path, its math worked openly. Onyx:
- * the sealed Darwin-only path. The mapping to external drivers lives
- * only at the driver boundary (src/vbs_backend_gpu.c,
- * src/vbs_gpu_vendors.c); no identifier in this interface names a
- * vendor. */
+ 
+
+
+
+
+
+
+
 typedef enum {
     VBS_BACKEND_ONYX,
     VBS_BACKEND_FLINT,
@@ -39,8 +39,8 @@ typedef enum {
 typedef struct vbs_device vbs_device_t;
 typedef struct vbs_buffer vbs_buffer_t;
 
-/* A compute device: a display name, its backend family, capacity
- * limits the planner trusts, and the backend's private handle. */
+ 
+
 struct vbs_device {
     char name[128];
     vbs_backend_type_t type;
@@ -49,9 +49,9 @@ struct vbs_device {
     void *internal_handle;
 };
 
-/* A device buffer: the backend's private handle, a host-side
- * pointer when the memory is host-visible (NULL otherwise), its
- * size, and the device it belongs to. */
+ 
+
+
 struct vbs_buffer {
     void *internal_handle;
     void *host_ptr;
@@ -59,27 +59,27 @@ struct vbs_buffer {
     vbs_device_t *device;
 };
 
-/* Primitive-dispatch argument convention — defined once here and
- * honored by every backend. Each argument is either a device
- * buffer or a scalar passed by value. The Flint path passes buffer
- * handles as u64 kernel params and scalars as plain kernel params;
- * the Onyx path binds buffers with setBuffer and scalars with
- * setBytes. The
- * argument ORDER per op kind is fixed by the bridge (see
- * vbs_specializer_bridge.h) and matches both the PTX and MSL
- * kernel signatures; backends whose kernels differ (Flint
- * attention takes pre-offset cache pointers and no
- * layer/max_ctx params) translate inside their own
- * dispatch_primitive. */
+ 
+
+
+
+
+
+
+
+
+
+
+
 typedef enum { VBS_ARG_BUFFER = 0, VBS_ARG_SCALAR = 1 } vbs_arg_tag_t;
 
 typedef struct {
     vbs_arg_tag_t tag;
-    const void *value; /* BUFFER: device handle. SCALAR: pointer to the value. */
-    size_t size;       /* SCALAR: byte size of the value. BUFFER: unused (0). */
+    const void *value;  
+    size_t size;        
 } vbs_arg_t;
 
-/* Argument constructors — the single canonical copy. */
+ 
 static inline vbs_arg_t vbs_arg_buf(const void *h) {
     vbs_arg_t a = { VBS_ARG_BUFFER, h, 0 };
     return a;
@@ -93,16 +93,16 @@ static inline vbs_arg_t vbs_arg_f32(float *v) {
     return a;
 }
 
-/* Primitive pipeline handle returned by
- * compile_primitive_pipeline: wraps the backend-native object and
- * records the op kind so dispatch_primitive can marshal arguments
- * to the kernel's native layout. */
+ 
+
+
+
 typedef struct {
     void *native;
     vbs_op_kind_t kind;
 } vbs_prim_pipeline_t;
 
-/* The backend operations table. */
+ 
 typedef struct vbs_backend_ops {
     bool (*init)(void);
     size_t (*get_device_count)(void);
@@ -133,15 +133,15 @@ typedef struct vbs_backend_ops {
 
     void (*synchronize_device)(vbs_device_t *dev);
 
-    /* PGAE Phase 2 hook, currently NULL in every backend. A real
-     * implementation must be a device-side persistent kernel, not
-     * a host JIT function. Until one exists, the engine uses
-     * Phase 1 and this pointer stays NULL; it is never called
-     * blindly. */
+     
+
+
+
+
     bool (*launch_persistent_kernel)(vbs_device_t *dev, void *pipeline, vbs_buffer_t *control_buffer);
 } vbs_backend_ops_t;
 
-/* Published backend tables, under the native names above. */
+ 
 extern const vbs_backend_ops_t g_vbs_flint_backend;
 extern const vbs_backend_ops_t g_vbs_slate_backend;
 extern const vbs_backend_ops_t g_vbs_basalt_backend;
@@ -155,4 +155,4 @@ extern const vbs_backend_ops_t g_vbs_onyx_backend;
 }
 #endif
 
-#endif /* VBS_BACKEND_H */
+#endif  

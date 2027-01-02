@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+
 """Verum self-edit agent: the engine can ADD, UPDATE, and REMOVE its own files.
 
 Safety comes from the test gate, not from blocking the capability:
@@ -72,7 +72,7 @@ def stash(path):
 def main():
     log("=== SELF-EDIT START: ADD / UPDATE / REMOVE ===")
 
-    # ADD: write the experiment file, then prove the tree still works.
+
     with open(EXPERIMENT, "w") as handle:
         handle.write(EXPERIMENT_SRC)
     log("ADD src/vbs_experiment.c")
@@ -83,7 +83,7 @@ def main():
         return 2
     log("ADD passed tests, but experiment is superseded by scheduler/autonomy")
 
-    # REMOVE: delete it, test-gated; restore from backup on failure.
+
     saved = stash(EXPERIMENT)
     os.remove(EXPERIMENT)
     if test_suite():
@@ -94,7 +94,7 @@ def main():
         test_suite()
         return 2
 
-    # The run's own log stays: never delete the log being written.
+
     log("UPDATE: vbs_autonomy.c, vbs_scheduler.c, main.c, Makefile, self_tune.h "
         "are already in the tree and verified by the test suite above")
     log("=== SELF-EDIT DONE: engine can add, update, and remove its own files, test-gated ===")

@@ -1,7 +1,7 @@
-// rope.comp — rotary position embedding, applied in place to x.
-// One invocation per element pair; the rotation angle uses the
-// caller's theta (not a fixed base). Binding: 0=x (f32, in/out).
-// Push: pos, head_dim, n_heads, theta.
+ 
+ 
+ 
+ 
 #version 450
 layout(local_size_x = 256) in;
 layout(set = 0, binding = 0) buffer X { float x[]; };

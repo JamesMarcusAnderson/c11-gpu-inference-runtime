@@ -8,16 +8,16 @@
 
 VBS_EXTERN_C_BEGIN
 
-/* Where a tensor's weights live during execution. */
+ 
 typedef enum {
-    VBS_STRATEGY_IN_VRAM,       /* fits entirely in VRAM, no streaming */
-    VBS_STRATEGY_PEER_SHARED,   /* split across multiple GPUs' VRAM via peer access */
-    VBS_STRATEGY_HOST_STREAMED, /* weights in system RAM, DMA tiles to GPU */
-    VBS_STRATEGY_NVME_STREAMED, /* weights on NVMe, double-buffer through RAM to GPU */
-    VBS_STRATEGY_RECOMPUTE      /* keep nothing resident, recompute dequant each pass */
+    VBS_STRATEGY_IN_VRAM,        
+    VBS_STRATEGY_PEER_SHARED,    
+    VBS_STRATEGY_HOST_STREAMED,  
+    VBS_STRATEGY_NVME_STREAMED,  
+    VBS_STRATEGY_RECOMPUTE       
 } vbs_execution_strategy_t;
 
-/* The execution decision for one graph node. */
+ 
 typedef struct {
     const vbs_node_t *node;
     vbs_execution_strategy_t strategy;
@@ -29,7 +29,7 @@ typedef struct {
     uint32_t prefetch_depth;
 
     bool use_tensor_cores;
-    bool fuse_with_next; /* kernel fusion opportunity */
+    bool fuse_with_next;  
     uint32_t fused_group_id;
 
     double estimated_latency_ms;
@@ -37,8 +37,8 @@ typedef struct {
     uint64_t estimated_vram_footprint;
 } vbs_op_plan_t;
 
-/* The whole-model plan: one op plan per node plus global budgets
- * and throughput estimates. */
+ 
+
 typedef struct {
     const vbs_graph_t *graph;
     const vbs_system_profile_t *sys;
@@ -68,4 +68,4 @@ void vbs_planner_print(const vbs_execution_plan_t *plan);
 
 VBS_EXTERN_C_END
 
-#endif /* VBS_PLANNER_H */
+#endif  

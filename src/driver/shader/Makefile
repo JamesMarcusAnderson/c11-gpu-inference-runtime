@@ -1,18 +1,18 @@
-# Verum shader assemblers — standalone build (AMD RDNA 2).
-#
-# Builds the RDNA 2 (gfx1030) assembler + vector-add kernel and
-# runs the unit tests. Standalone: no GPU needed, every test
-# passes on a machine with no /dev/dri.
-#
-#   make          build the tests and the listing tool
-#   make test     build and run all tests (must print ALL PASS each)
-#   make listing  regenerate vbs_rdna2_vecadd_listing.txt
-#   make clean    remove build outputs
-#
-# Pure C11, -Wall -Wextra -Werror: zero warnings is the bar.
-# This Makefile covers the AMD (vbs_rdna2_*) files only; the
-# NVIDIA (vbs_turing_*) files in this directory are built
-# elsewhere and are not touched here.
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 CC ?= cc
 CFLAGS := -std=c11 -Wall -Wextra -Werror -O2 -I. -Itests

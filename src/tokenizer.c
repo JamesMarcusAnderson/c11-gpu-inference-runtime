@@ -1,8 +1,8 @@
-/* tokenizer.c — BPE tokenizer for tokenizer.json files
- * (HuggingFace format): a minimal JSON reader, a vocabulary map,
- * a merge table, the GPT-2 byte-level encoder, and the GPT-2
- * pre-tokenizer segmentation rules.
- */
+ 
+
+
+
+
 #include "tokenizer.h"
 #include <stdio.h>
 #include <stdlib.h>
@@ -11,7 +11,7 @@
 #include <limits.h>
 #include <ctype.h>
 
-/* --- Minimal JSON reader over a memory buffer --- */
+ 
 
 typedef struct {
     const char *p, *end;
@@ -23,7 +23,7 @@ static void json_skip_ws(json_reader_t *r) {
         r->p++;
 }
 
-/* Consume `c` after whitespace; 1 if it was there. */
+ 
 static int json_expect(json_reader_t *r, char c) {
     json_skip_ws(r);
     if (r->p < r->end && *r->p == c) {
@@ -33,7 +33,7 @@ static int json_expect(json_reader_t *r, char c) {
     return 0;
 }
 
-/* Encode one code point as UTF-8; returns the byte count. */
+ 
 static int utf8_encode_cp(uint32_t cp, char *out) {
     if (cp < 0x80) {
         out[0] = (char)cp;
@@ -64,8 +64,8 @@ static int hex_digit(char c) {
     return -1;
 }
 
-/* Read up to 4 hex digits (a \u escape); stops at the first
- * non-hex character. */
+ 
+
 static uint32_t json_hex4(json_reader_t *r) {
     uint32_t v = 0;
     for (int i = 0; i < 4 && r->p < r->end; i++, r->p++) {
@@ -76,8 +76,8 @@ static uint32_t json_hex4(json_reader_t *r) {
     return v;
 }
 
-/* Read a JSON string, decoding escapes into UTF-8. Returns a
- * malloc'd NUL-terminated buffer (length in *out_len), or NULL. */
+ 
+
 static char *json_string(json_reader_t *r, size_t *out_len) {
     if (!json_expect(r, '"')) return NULL;
     size_t cap = 64, len = 0;
@@ -181,7 +181,7 @@ static void json_skip_value(json_reader_t *r) {
     }
 }
 
-/* --- Hash maps (open addressing, linear probing) --- */
+ 
 
 static uint64_t fnv1a_hash(const char *s, size_t n) {
     uint64_t h = 1469598103934665603ULL;
@@ -198,7 +198,7 @@ static size_t pow2_at_least(size_t n) {
     return c;
 }
 
-/* String -> id map (vocabulary lookup). */
+ 
 typedef struct {
     char *key;
     size_t len;
@@ -216,7 +216,7 @@ static void str_map_init(str_map_t *m, size_t expected) {
     for (size_t i = 0; i < m->cap; i++) m->slots[i].id = -1;
 }
 
-/* First definition wins: a duplicate key is ignored. */
+ 
 static void str_map_put(str_map_t *m, const char *key, size_t len, int id) {
     size_t idx = (size_t)(fnv1a_hash(key, len) & (m->cap - 1));
     for (size_t probe = 0; probe < m->cap; probe++) {
@@ -245,7 +245,7 @@ static int str_map_get(const str_map_t *m, const char *key, size_t len) {
     return -1;
 }
 
-/* (token, token) -> merged token map, keyed by rank. */
+ 
 typedef struct {
     uint64_t key;
     int rank;
@@ -291,7 +291,7 @@ static int merge_map_get(const merge_map_t *m, uint32_t a, uint32_t b, uint32_t 
     return -1;
 }
 
-/* --- Vocabulary --- */
+ 
 
 typedef struct {
     char *text;
@@ -374,9 +374,9 @@ static int parse_merges_array(json_reader_t *r, tokenizer_t *tok) {
     return 1;
 }
 
-/* The GPT-2 byte encoder maps bytes to code points: printable
- * bytes keep their own code point; the rest are assigned 256, 257,
- * ... in byte order. */
+ 
+
+
 static int byte_is_printable(int b) {
     return (b >= 33 && b <= 126) || (b >= 161 && b <= 172) || (b >= 174 && b <= 255);
 }
@@ -452,7 +452,7 @@ tokenizer_t *tokenizer_load(const char *path) {
     }
     free(buf);
 
-    /* Build the byte -> token table from the byte encoder. */
+     
     for (int i = 0; i < 256; i++) tok->byte_to_token[i] = -1;
     int n = 0;
     for (int b = 0; b < 256; b++) {
@@ -464,17 +464,17 @@ tokenizer_t *tokenizer_load(const char *path) {
         if (id >= 0 && id < tok->vocab_size) tok->vocab[id].byte_value = b;
     }
 
-    /* Chat models stop on <|im_end|>, not <|endoftext|> (which is
-     * often the padding / unknown token); plain GPT-2-style
-     * tokenizers have no <|im_end|>, so they fall back to
-     * <|endoftext|> as before. */
+     
+
+
+
     int eos = str_map_get(&tok->text2id, "<|im_end|>", 10);
     if (eos < 0) eos = str_map_get(&tok->text2id, "<|endoftext|>", 13);
     tok->eos_token_id = eos;
     return tok;
 }
 
-/* --- GPT-2 pre-tokenizer segmentation --- */
+ 
 
 static size_t utf8_len_of(unsigned char c) {
     if (c < 0x80) return 1;
@@ -488,15 +488,15 @@ static int is_ascii_letter(unsigned char c) {
     return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z');
 }
 
-/* Length of the pre-tokenizer segment starting at p. */
+ 
 static size_t segment_len_at(const char *p) {
     unsigned char c = (unsigned char)*p;
     size_t n = 0;
 
     if (c == '\'') {
-        /* GPT-2 pre-tokenizer contractions, longest first ('tis ->
-         * 't + is, matching the reference regex, which has no word
-         * boundary). */
+         
+
+
         static const char *suf[] = { "'re", "'ve", "'ll", "'s", "'t", "'m", "'d" };
         for (size_t i = 0; i < sizeof(suf) / sizeof(suf[0]); i++) {
             size_t l = strlen(suf[i]);
@@ -505,11 +505,11 @@ static size_t segment_len_at(const char *p) {
     }
     if (c == ' ' && p[1] != '\0' && p[1] != ' ' && p[1] != '\t' &&
         p[1] != '\r' && p[1] != '\n') {
-        /* The GPT-2 pre-tokenizer regex attaches one leading space
-         * to the following run (" Hello" is one piece, "ĠHello"),
-         * so a lone space belongs to the next segment, not its
-         * own. A run of 2+ spaces stays a whitespace segment, as
-         * in the reference. */
+         
+
+
+
+
         return 1 + segment_len_at(p + 1);
     }
     if (c == '\r' || c == '\n') {
@@ -524,13 +524,13 @@ static size_t segment_len_at(const char *p) {
         while (p[n] >= '0' && p[n] <= '9' && n < 3) n++;
         return n;
     }
-    /* The reference pre-tokenizer matches Unicode letters
-     * (\p{L}+), so a word continues through multi-byte characters
-     * ("naïve" is one piece, not "na" + "ï" + "ve"). Treating
-     * every multi-byte sequence as a letter is a safe
-     * approximation here: BPE can only merge pairs that exist in
-     * the merge table, so a stray punctuation mark inside a
-     * segment still tokenizes on its own. */
+     
+
+
+
+
+
+
     if (is_ascii_letter(c) || c >= 0x80) {
         while (1) {
             unsigned char d = (unsigned char)p[n];
@@ -540,21 +540,21 @@ static size_t segment_len_at(const char *p) {
         }
         return n;
     }
-    /* Punctuation run. */
+     
     while (p[n] >= 0x21 && p[n] <= 0x7E && !is_ascii_letter((unsigned char)p[n]) &&
            !(p[n] >= '0' && p[n] <= '9')) {
-        /* Stop before a "<|" so the special-token scan in the
-         * encoder sees it at a segment boundary ("?<|im_end|>"
-         * must not glue "?<" to the special token). */
+         
+
+
         if (p[n] == '<' && p[n + 1] == '|') break;
         n++;
     }
     return n > 0 ? n : 1;
 }
 
-/* Apply BPE merges to a token sequence in place: repeatedly find
- * the lowest-rank adjacent pair and merge every occurrence of it
- * (left to right, non-overlapping) until no pair merges. */
+ 
+
+
 static void bpe_apply(const tokenizer_t *tok, uint32_t *t, int *n_inout) {
     int n = *n_inout;
     while (n >= 2) {
@@ -591,10 +591,10 @@ size_t tokenizer_encode(tokenizer_t *tok, const char *text, uint32_t *out_tokens
     size_t written = 0;
     const char *p = text;
     while (*p && written < max_tokens) {
-        /* Added special tokens (<|im_start|>, <|im_end|>, ...) are
-         * single vocab entries, unreachable through BPE merges;
-         * match them literally before segmenting. An unmatched
-         * "<|...|>" falls through to normal segmentation. */
+         
+
+
+
         if (p[0] == '<' && p[1] == '|') {
             const char *end = strstr(p, "|>");
             if (end) {
@@ -624,18 +624,18 @@ size_t tokenizer_encode(tokenizer_t *tok, const char *text, uint32_t *out_tokens
     return written;
 }
 
-/* Inverse of the GPT-2 byte-level encoder used in
- * tokenizer_load: every code point in a vocab string stands for
- * one original byte (U+0120 "Ġ" is a space, U+010A "Ċ" is a
- * newline, ...). Decoding must run the whole piece through this
- * map, not just single-byte tokens, or multi-character pieces
- * come out with literal "Ġ" characters instead of spaces. */
+ 
+
+
+
+
+
 static int cp_to_byte(uint32_t cp) {
     if (cp < 256) {
         return byte_is_printable((int)cp) ? (int)cp : -1;
     }
-    /* Non-printable bytes were assigned 256.. in byte order;
-     * invert that. */
+     
+
     int n = 0;
     for (int b = 0; b < 256; b++) {
         if (!byte_is_printable(b)) {
@@ -680,8 +680,8 @@ char *tokenizer_decode(tokenizer_t *tok, const uint32_t *tokens, size_t n_tokens
     for (size_t i = 0; i < n_tokens; i++) {
         uint32_t id = tokens[i];
         if (id < (uint32_t)tok->vocab_size && tok->vocab[id].text) {
-            /* Decoded output is never longer than the vocab text:
-             * every code point maps to at most one byte. */
+             
+
             total += tok->vocab[id].len;
         }
     }
@@ -700,7 +700,7 @@ char *tokenizer_decode(tokenizer_t *tok, const uint32_t *tokens, size_t n_tokens
             if (b >= 0) {
                 *o++ = (char)b;
             } else {
-                /* Not a byte-level code point: keep the original bytes. */
+                 
                 memcpy(o, text + pos, used);
                 o += used;
             }

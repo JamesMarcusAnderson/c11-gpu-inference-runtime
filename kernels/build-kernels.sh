@@ -1,18 +1,18 @@
 #!/bin/sh
-# build-kernels.sh — compile the GPU compute kernels from GLSL to
-# SPIR-V modules and pack them into kernels/gpu_kernels.spv.h, which
-# is checked in so the repo builds offline with no GPU SDK installed.
-#
-# Requires: glslangValidator, spirv-val (from a GPU SDK or the
-#   `glslang-tools` / `spirv-tools` distro packages).
-# Usage: sh kernels/build-kernels.sh   (run from the repo root)
-#
-# Every module is validated with spirv-val; the script aborts if any
-# module fails. Target is Vulkan 1.0 / SPIR-V 1.0 for the widest
-# device support (all kernels use only core GLSL 450 features).
+
+
+
+
+
+
+
+
+
+
+
 
 set -e
-cd "$(dirname "$0")/.."  # repo root
+cd "$(dirname "$0")/.."
 
 for tool in glslangValidator spirv-val; do
     command -v "$tool" >/dev/null 2>&1 || {

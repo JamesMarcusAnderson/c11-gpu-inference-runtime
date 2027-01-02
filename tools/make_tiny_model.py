@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+
 """make_tiny_model.py — generate a small, valid model file (GGUF v3 format) for testing.
 
 The weights are random (scaled small so logits stay finite); this is a
@@ -22,10 +22,10 @@ import random
 import struct
 import sys
 
-# Metadata value kinds, as stored in the file.
+
 META_U8, META_I8, META_U16, META_I16, META_U32, META_I32, META_F32, META_BOOL, META_STR = range(9)
 
-# Format type codes (the format's vocabulary; values are the spec's).
+
 FMT_F32 = 0
 FMT_Q8_0 = 8
 
@@ -93,7 +93,7 @@ def meta_str(key, value):
 def build(path, emb, ffn, layers, heads, vocab, ctx, seed):
     rng = random.Random(seed)
     kv_heads = heads
-    tensors = []  # (name, type code, dims, data bytes)
+    tensors = []
 
     def random_weights(count, scale=0.02):
         return [rng.gauss(0.0, scale) for _ in range(count)]
@@ -133,16 +133,16 @@ def build(path, emb, ffn, layers, heads, vocab, ctx, seed):
         meta_f32("llama.rope.freq_base", 10000.0),
         meta_f32("llama.attention.layer_norm_rms_epsilon", 1e-5),
         meta_u32("llama.vocab_size", vocab),
-        # "tokenizer.ggml.eos_token_id" is a metadata key stored in model
-        # files — a kept interface name.
+
+
         meta_u32("tokenizer.ggml.eos_token_id", vocab - 1),
     ])
 
-    # b"GGUF" is the format's magic bytes — a kept interface name.
+
     header = struct.pack("<4sIQQ", b"GGUF", 3, len(tensors), 12)
 
-    # Tensor records first (offsets relative to the aligned data start),
-    # each tensor's data padded to a 32-byte boundary.
+
+
     records = bytearray()
     blobs = []
     offset = 0

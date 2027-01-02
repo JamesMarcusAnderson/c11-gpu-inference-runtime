@@ -1,7 +1,7 @@
-// rms_norm.comp — out[i] = x[i] / sqrt(mean(x^2) + eps) * w[i].
-// Every invocation sums the whole row itself (simple and correct for
-// the short rows this kernel serves), then scales its own element.
-// Bindings: 0=x (f32), 1=w (f32), 2=y (f32). Push: n, eps.
+ 
+ 
+ 
+ 
 #version 450
 layout(local_size_x = 256) in;
 layout(set = 0, binding = 0) readonly buffer X { float x[]; };

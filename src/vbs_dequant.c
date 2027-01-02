@@ -1,18 +1,18 @@
-/* vbs_dequant.c — universal model block dequantization.
- *
- * Purpose: the GPU kernels natively execute f32/f16/Q4_0/Q4_1/
- * Q6_K/Q8_0. Every other common model weight format (Q5_0, Q5_1,
- * Q2_K, Q3_K, Q4_K, Q5_K, Q8_K, BF16) can be converted at load
- * time into Q8_0 (compact, native kernel) or F16 (exact for
- * 16-bit sources), so any model runs on any backend. Block
- * layouts follow the model file format's public tensor-encoding
- * specification (super-blocks of 256 with nested scale
- * hierarchies).
- *
- * Half-precision conversion lives in vbs_f16.h as static inline
- * functions (the single canonical copy, shared with the
- * hot-kernel modules). Nothing to define here.
- */
+ 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 #include "vbs_dequant.h"
 #include <stdlib.h>
@@ -20,19 +20,19 @@
 #include <math.h>
 #include <stdio.h>
 
-/* Capability tables: which types run natively, which convert. */
+ 
 static const vbs_model_type_t k_native_types[] = {
     VBS_MODEL_TYPE_F32, VBS_MODEL_TYPE_F16,
     VBS_MODEL_TYPE_Q4_0, VBS_MODEL_TYPE_Q4_1,
     VBS_MODEL_TYPE_Q6_K, VBS_MODEL_TYPE_Q8_0,
-    VBS_MODEL_TYPE_I8G, /* CPU: vbs_cpu_matvec_i8g (resident only) */
+    VBS_MODEL_TYPE_I8G,  
 };
 
 static const vbs_model_type_t k_convertible_types[] = {
     VBS_MODEL_TYPE_Q5_0, VBS_MODEL_TYPE_Q5_1,
     VBS_MODEL_TYPE_Q2_K, VBS_MODEL_TYPE_Q3_K,
     VBS_MODEL_TYPE_Q4_K, VBS_MODEL_TYPE_Q5_K,
-    VBS_MODEL_TYPE_Q6_K, /* no *matvec* kernel path uses it via bridge on all backends */
+    VBS_MODEL_TYPE_Q6_K,  
     VBS_MODEL_TYPE_Q8_0, VBS_MODEL_TYPE_Q8_1,
     VBS_MODEL_TYPE_Q8_K, VBS_MODEL_TYPE_Q4_0,
     VBS_MODEL_TYPE_Q4_1, VBS_MODEL_TYPE_F16,
@@ -52,19 +52,19 @@ bool vbs_dequant_has_native_kernel(vbs_model_type_t t) {
 }
 
 bool vbs_dequant_supported(vbs_model_type_t t) {
-    /* IQ* / TQ* / MXFP4: no reference layout implemented here. */
+     
     return type_in_table(t, k_convertible_types,
                          sizeof(k_convertible_types) / sizeof(k_convertible_types[0]));
 }
 
-/* Read an f16 scale from a block at a byte offset. */
+ 
 static float block_scale(const uint8_t *b, size_t off) {
     uint16_t h;
     memcpy(&h, b + off, 2);
     return vbs_f16_to_f32(h);
 }
 
-/* Legacy 32-element blocks. */
+ 
 
 static int decode_q4_0(const uint8_t *b, float *y) {
     float d = block_scale(b, 0);
@@ -124,19 +124,19 @@ static int decode_q8_0(const uint8_t *b, float *y) {
 }
 
 static int decode_q8_1(const uint8_t *b, float *y) {
-    /* Q8_1 = { f16 d; f16 m; i8 qs[32] }: quants carry d; m is a
-     * dot-product helper (block sum), value = q * d. Same 40-byte
-     * block as the spec. */
+     
+
+
     float d = block_scale(b, 0);
     const int8_t *q = (const int8_t *)(b + 4);
     for (int i = 0; i < 32; i++) y[i] = d * (float)q[i];
     return 32;
 }
 
-/* K-quants: 256-element super-blocks. */
+ 
 
-/* Extract the 2-bit quant for element `e` from a 64-byte qs array
- * split into two 32-byte halves (Q2_K/Q3_K layout). */
+ 
+
 static int quant_2bit(const uint8_t *qs, int e) {
     int half = e >> 7;
     int w = e & 127;
@@ -144,7 +144,7 @@ static int quant_2bit(const uint8_t *qs, int e) {
 }
 
 static int decode_q2_k(const uint8_t *b, float *y) {
-    /* { u8 scales[16]; u8 qs[64]; f16 d; f16 dmin } */
+     
     const uint8_t *scales = b;
     const uint8_t *qs = b + 16;
     float d = block_scale(b, 80);
@@ -157,11 +157,11 @@ static int decode_q2_k(const uint8_t *b, float *y) {
     return 256;
 }
 
-/* Q3_K/Q4_K/Q5_K share the 6-bit scale packing. 16 values (Q3_K:
- * signed, offset by 32) live in 12 bytes:
- *   low nibble  : bytes 0..7 hold scales 0..7 in low nibbles,
- *                 8..15 in high nibbles
- *   high 2 bits : bytes 8..11, scale j -> byte 8 + j%4, bits 2*(j/4) */
+ 
+
+
+
+
 static void unpack_scales6(const uint8_t s[12], int out[16]) {
     for (int j = 0; j < 16; j++) {
         int low = (j < 8) ? (s[j] & 0x0F) : (s[j - 8] >> 4);
@@ -170,8 +170,8 @@ static void unpack_scales6(const uint8_t s[12], int out[16]) {
     }
 }
 
-/* Q4_K/Q5_K scale/min pair: 8 sub-blocks of 32, 6-bit scale +
- * 6-bit min packed into 12 bytes. */
+ 
+
 static void unpack_scale_min_k4(const uint8_t *q, int j, int *sc, int *m) {
     if (j < 4) {
         *sc = q[j] & 63;
@@ -183,17 +183,17 @@ static void unpack_scale_min_k4(const uint8_t *q, int j, int *sc, int *m) {
 }
 
 static int decode_q3_k(const uint8_t *b, float *y) {
-    /* { u8 hmask[32]; u8 qs[64]; u8 scales[12]; f16 d } */
+     
     const uint8_t *hm = b;
     const uint8_t *qs = b + 32;
     float d = block_scale(b, 108);
     int sc[16];
     unpack_scales6(b + 96, sc);
     for (int e = 0; e < 256; e++) {
-        /* 3-bit value: low 2 bits from qs; the high bit lives in
-         * hmask. hmask SET -> q in [0,3] stored directly, value
-         * = q; hmask CLEAR -> q in [0,3] representing (q - 4),
-         * value = q - 4. */
+         
+
+
+
         int q = quant_2bit(qs, e);
         if (!((hm[e & 31] >> (e >> 5)) & 1)) q -= 4;
         y[e] = d * (float)sc[e >> 4] * (float)q;
@@ -201,9 +201,9 @@ static int decode_q3_k(const uint8_t *b, float *y) {
     return 256;
 }
 
-/* Apply one K4 scale/min pair to a nibble value: the shared tail
- * of the Q4_K and Q5_K decoders (same 12-byte scale packing).
- * d/dmn are the block's super-block scale and minimum. */
+ 
+
+
 static float k4_apply(float d, float dmn, const uint8_t *scales, int e, int nib) {
     int sc, m;
     unpack_scale_min_k4(scales, e >> 5, &sc, &m);
@@ -211,17 +211,17 @@ static float k4_apply(float d, float dmn, const uint8_t *scales, int e, int nib)
 }
 
 static int decode_q4_k(const uint8_t *b, float *y) {
-    /* { f16 d; f16 dmin; u8 scales[12]; u8 qs[128] } — the
-     * super-block scale/min come FIRST in the Q4_K block layout
-     * (unlike Q2_K/Q3_K/Q6_K, where they come last); reading them
-     * from the tail decodes garbage (values in the tens of
-     * millions). */
+     
+
+
+
+
     float d = block_scale(b, 0);
     float dmn = block_scale(b, 2);
     const uint8_t *scales = b + 4;
     const uint8_t *qs = b + 16;
     for (int e = 0; e < 256; e++) {
-        int g = e >> 6; /* 64-element group */
+        int g = e >> 6;  
         int w = e & 63;
         uint8_t byte = qs[g * 32 + (w & 31)];
         int nib = (w < 32) ? (byte & 0x0F) : (byte >> 4);
@@ -231,9 +231,9 @@ static int decode_q4_k(const uint8_t *b, float *y) {
 }
 
 static int decode_q5_k(const uint8_t *b, float *y) {
-    /* { f16 d; f16 dmin; u8 scales[12]; u8 qh[32]; u8 qs[128] } —
-     * same d/dmin-first order as Q4_K; the high bit of each
-     * 5-bit quant lives in qh. */
+     
+
+
     float d = block_scale(b, 0);
     float dmn = block_scale(b, 2);
     const uint8_t *scales = b + 4;
@@ -244,7 +244,7 @@ static int decode_q5_k(const uint8_t *b, float *y) {
         int w = e & 63;
         uint8_t byte = ql[g * 32 + (w & 31)];
         int nib = (w < 32) ? (byte & 0x0F) : (byte >> 4);
-        /* High bit: group g, second half -> odd bit position. */
+         
         int bit = 2 * g + ((w >= 32) ? 1 : 0);
         if ((qh[w & 31] >> bit) & 1) nib += 16;
         y[e] = k4_apply(d, dmn, scales, e, nib);
@@ -253,11 +253,11 @@ static int decode_q5_k(const uint8_t *b, float *y) {
 }
 
 static int decode_q8_k(const uint8_t *b, float *y) {
-    /* { f32 d; i8 qs[256]; i16 bsums[16] } = 292 bytes. Unlike
-     * the other K-quants the super-block scale is a full f32,
-     * there are no per-block scales, and the trailing bsums are
-     * dot-product helpers (sums of the quants in each group of
-     * 16) that dequantization does not need. Value is d * q. */
+     
+
+
+
+
     float d;
     memcpy(&d, b, 4);
     const int8_t *q = (const int8_t *)(b + 4);
@@ -266,14 +266,14 @@ static int decode_q8_k(const uint8_t *b, float *y) {
 }
 
 static int decode_q6_k(const uint8_t *b, float *y) {
-    /* { u8 ql[128]; u8 qh[64]; i8 scales[16]; f16 d } */
+     
     const uint8_t *ql = b;
     const uint8_t *qh = b + 128;
     const int8_t *sc = (const int8_t *)(b + 192);
     float d = block_scale(b, 208);
     for (int e = 0; e < 256; e++) {
-        int h = e >> 7;         /* 128-element half */
-        int q = (e & 127) >> 5; /* 32-element quarter */
+        int h = e >> 7;          
+        int q = (e & 127) >> 5;  
         int l = e & 31;
         int qi = (q < 2) ? (h * 64 + q * 32 + l) : (h * 64 + (q - 2) * 32 + l);
         int shift = (q < 2) ? 0 : 4;
@@ -285,7 +285,7 @@ static int decode_q6_k(const uint8_t *b, float *y) {
     return 256;
 }
 
-/* One block -> floats. */
+ 
 int vbs_dequant_block(vbs_model_type_t type, const void *block, float *out_values) {
     if (!block || !out_values) return 0;
     const uint8_t *b = (const uint8_t *)block;
@@ -306,8 +306,8 @@ int vbs_dequant_block(vbs_model_type_t type, const void *block, float *out_value
     }
 }
 
-/* Requantize 32 floats into a Q8_0 block: f16 scale, then 32 int8
- * quants rounded to nearest (lrintf), clamped to +/-127. */
+ 
+
 void vbs_requant_q8_0_block(const float *v, void *out_block) {
     uint8_t *blk = (uint8_t *)out_block;
     float amax = 0.0f;
@@ -332,24 +332,24 @@ void vbs_requant_q8_0_block(const float *v, void *out_block) {
     }
 }
 
-/* I8G: internal 1-byte-per-element target with one f32 scale per
- * ROW. Per-row layout: [f32 scale][int8 quants x cols].
- * Self-contained rows make the format sliceable by the thread
- * pool AND streamable through executor windows (a staged row tile
- * carries its own scales).
- *
- * Quality metric: the per-element quantization error bound is
- * amax_row/127 (rounding to nearest), vs Q8_0's
- * amax_32block/127. The ratio below is the element-mean of
- * amax_row / amax_32block: 1.0 means rows are flat and I8G is
- * quality-equivalent to Q8_0; larger means outlier rows inflate
- * the error of their small-amplitude elements. The engine
- * refuses to AUTO-select I8G when this ratio is poor; an
- * explicit pin overrides with the number printed.
- */
+ 
 
-/* Dequantize one packed row into rowbuf (floats). Returns false
- * on decoder gaps. On success *out_n is the element count. */
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+ 
+
 static bool decode_row_floats(const vbs_tensor_t *t, const uint8_t *row_src,
                               float *rowbuf, uint64_t *out_n) {
     vbs_block_geometry_t g;
@@ -367,8 +367,8 @@ static bool decode_row_floats(const vbs_tensor_t *t, const uint8_t *row_src,
     return o == t->columns;
 }
 
-/* Decode an elementwise source row (f32/f16/bf16) directly.
- * Returns false when the type has no elementwise decoder. */
+ 
+
 static bool decode_row_elementwise(vbs_model_type_t type, const uint8_t *row_src,
                                    float *rowbuf, uint64_t cols) {
     if (type == VBS_MODEL_TYPE_F32) {
@@ -441,7 +441,7 @@ void *vbs_dequant_tensor_i8g(
         float d = amax > 0.0f ? amax / 127.0f : 1.0f;
         float inv = 1.0f / d;
         uint8_t *orow = out + (size_t)(r * row_bytes);
-        memcpy(orow, &d, 4); /* row scale */
+        memcpy(orow, &d, 4);  
         int8_t *qrow = (int8_t *)(orow + 4);
         for (uint64_t i = 0; i < cols; i++) {
             float v = rowbuf[i] * inv;
@@ -473,21 +473,21 @@ double vbs_dequant_i8g_quality_ratio(const vbs_tensor_t *t, const void *src) {
         if (!decode_row_floats(t, row_src, rowbuf, &n) &&
             !decode_row_elementwise(t->type, row_src, rowbuf, cols)) {
             free(rowbuf);
-            return 1e30; /* no decoder: treat as worst quality */
+            return 1e30;  
         }
         float amax_row = 0.0f;
         for (uint64_t i = 0; i < cols; i++) {
             float a = fabsf(rowbuf[i]);
             if (a > amax_row) amax_row = a;
         }
-        if (amax_row <= 0.0f) continue; /* flat zero row: ratio irrelevant */
+        if (amax_row <= 0.0f) continue;  
         for (uint64_t b = 0; b < cols; b += 32) {
             float amax_blk = 0.0f;
             for (int i = 0; i < 32; i++) {
                 float a = fabsf(rowbuf[b + i]);
                 if (a > amax_blk) amax_blk = a;
             }
-            /* Elements in this 32-block pay amax_row/amax_blk vs Q8_0. */
+             
             double ratio = amax_blk > 0.0f ? (double)amax_row / (double)amax_blk : 1.0;
             ratio_sum += ratio * 32.0;
         }
@@ -497,11 +497,11 @@ double vbs_dequant_i8g_quality_ratio(const vbs_tensor_t *t, const void *src) {
     return elems > 0.0 ? ratio_sum / elems : 1.0;
 }
 
-/* Decode an elementwise source chunk the way the tensor
- * converter does: F32 and F16 by their own decoders, anything
- * else with 1 element per block read as BF16 (the original
- * fallthrough — I8/I16/I32/I64/F64 sources decode as BF16 here,
- * matching the old behavior exactly). */
+ 
+
+
+
+
 static void decode_elementwise_chunk(vbs_model_type_t type, const uint8_t *blk,
                                      float *vals, int n) {
     if (type == VBS_MODEL_TYPE_F32) {
@@ -509,7 +509,7 @@ static void decode_elementwise_chunk(vbs_model_type_t type, const uint8_t *blk,
     } else if (type == VBS_MODEL_TYPE_F16) {
         const uint16_t *h = (const uint16_t *)blk;
         for (int i = 0; i < n; i++) vals[i] = vbs_f16_to_f32(h[i]);
-    } else { /* BF16 (and any other 1-element-per-block type) */
+    } else {  
         const uint16_t *h = (const uint16_t *)blk;
         for (int i = 0; i < n; i++) {
             uint32_t bits = (uint32_t)h[i] << 16;
@@ -518,9 +518,9 @@ static void decode_elementwise_chunk(vbs_model_type_t type, const uint8_t *blk,
     }
 }
 
-/* Emit one 32-float chunk (or a ragged tail) into the destination
- * buffer in the target format, advancing *dp. The Q8_0 case needs
- * full 32-element chunks; callers guarantee that. */
+ 
+
+
 static void emit_chunk(const float *vals, int n, vbs_model_type_t target,
                        uint8_t **dp) {
     if (target == VBS_MODEL_TYPE_F32) {
@@ -530,7 +530,7 @@ static void emit_chunk(const float *vals, int n, vbs_model_type_t target,
         uint16_t *h = (uint16_t *)*dp;
         for (int i = 0; i < n; i++) h[i] = vbs_f32_to_f16(vals[i]);
         *dp += (size_t)n * 2;
-    } else { /* Q8_0 */
+    } else {  
         for (int i = 0; i < n; i += 32) {
             vbs_requant_q8_0_block(vals + i, *dp);
             *dp += 34;
@@ -597,10 +597,10 @@ void *vbs_dequant_tensor(const vbs_dequant_request_t *req) {
     const uint8_t *sp = (const uint8_t *)src;
     uint8_t *dp = out;
 
-    /* Element-wise formats (f32/f16/bf16) have 1 element per source
-     * block; walk those 32 elements at a time (with a ragged tail)
-     * so every path emits whole 32-float chunks, or whole
-     * 256-element k-quant super-blocks. */
+     
+
+
+
     bool elementwise = (srcg.elements_per_block == 1);
 
     for (uint64_t r = 0; r < t->rows; r++) {
@@ -614,11 +614,11 @@ void *vbs_dequant_tensor(const vbs_dequant_request_t *req) {
                 if (scale != 1.0f) {
                     for (int i = 0; i < n; i++) vals[i] *= scale;
                 }
-                /* Q8_0 target: the alignment check above
-                 * guarantees full 32-element chunks here.
-                 * (Rewrite fix: the old code wrote F16 bytes for
-                 * any non-F32 target, which corrupted and
-                 * overflowed the buffer for a Q8_0 target.) */
+                 
+
+
+
+
                 emit_chunk(vals, n, target, &dp);
             }
         } else {

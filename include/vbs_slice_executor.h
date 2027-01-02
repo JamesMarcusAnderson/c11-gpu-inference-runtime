@@ -9,12 +9,12 @@
 extern "C" {
 #endif
 
-/* Runs one linear layer in bounded slices, so a model bigger than
- * the memory window can still execute: weights move from the
- * model file into a staging window a tile at a time and are dispatched
- * tile by tile, accumulating partial results into the output.
- * Two staging/private window pairs alternate (double buffering)
- * between tiles. */
+ 
+
+
+
+
+
 typedef struct {
     const vbs_model_t *model;
     const vbs_backend_ops_t *backend;
@@ -46,4 +46,4 @@ bool vbs_slice_executor_run_linear(
 }
 #endif
 
-#endif /* VBS_SLICE_EXECUTOR_H */
+#endif  

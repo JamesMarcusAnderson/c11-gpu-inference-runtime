@@ -1,12 +1,12 @@
-/* vbs_learn.c — correction memory.
- *
- * Stores prompt -> corrected-answer pairs in a TSV file and recalls
- * the best-matching correction for a new prompt by word overlap:
- * the fraction of the prompt's words that also appear in the stored
- * prompt. Words are maximal runs of alphanumeric characters, matched
- * case-insensitively. Ties keep the first (earliest) stored pair,
- * because recall only replaces the best score on a strict improvement.
- */
+ 
+
+
+
+
+
+
+
+
 
 #include "vbs_learn.h"
 #include "vbs_port.h"
@@ -15,15 +15,15 @@
 #include <string.h>
 #include <ctype.h>
 
-/* Flatten tabs and newlines to spaces so a value fits on one TSV line. */
+ 
 static void flatten(char *s) {
     for (; *s; s++) {
         if (*s == '\t' || *s == '\n' || *s == '\r') *s = ' ';
     }
 }
 
-/* Advance *cursor past separators and return the next word's start,
- * or NULL when no word remains. *len_out gets the word's length. */
+ 
+
 static const char *next_word(const char **cursor, size_t *len_out) {
     const char *p = *cursor;
     while (*p && !isalnum((unsigned char)*p)) p++;
@@ -34,7 +34,7 @@ static const char *next_word(const char **cursor, size_t *len_out) {
     return p == start ? NULL : start;
 }
 
-/* True when `word` (length n) appears as a whole word in `text`. */
+ 
 static bool contains_word(const char *text, const char *word, size_t n) {
     const char *cursor = text;
     size_t len = 0;
@@ -45,7 +45,7 @@ static bool contains_word(const char *text, const char *word, size_t n) {
     return false;
 }
 
-/* Fraction of a's words that appear in b (0 when a has no words). */
+ 
 static double word_overlap(const char *a, const char *b) {
     int matched = 0;
     int total = 0;

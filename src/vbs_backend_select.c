@@ -1,15 +1,15 @@
-/* vbs_backend_select.c — single backend-selection point for the engine.
- *
- * Order (documented in the header): VBS_BACKEND preference, then
- * Basalt -> Flint -> Slate -> Onyx -> CPU fallback. Native is
- * explicit-only (VBS_BACKEND=native) until SASS kernels exist and
- * is never auto-detected. Selection is explicit and logged: every
- * attempt prints its outcome and reason to stderr, and the final
- * choice is printed on one line. The CPU backend always
- * initializes, so selection never fails — a GPU request with no
- * GPU present runs on CPU and produces correct results instead of
- * an error.
- */
+ 
+
+
+
+
+
+
+
+
+
+
+
 
 #include "vbs_backend_select.h"
 #include "vbs_gpu.h"
@@ -17,12 +17,12 @@
 #include <stdlib.h>
 #include <string.h>
 
-/* One backend in the selection order: the env-preference value, the
- * display label, the ops table, and whether it is explicit-only
- * (reachable through VBS_BACKEND, never auto-detected). Native is
- * explicit-only until SASS kernels exist: its compile_* fails
- * cleanly today, and auto-selecting it on a machine with a
- * supported GPU would break inference instead of falling back. */
+ 
+
+
+
+
+
 typedef struct {
     const char *env_value;
     const char *label;
@@ -63,8 +63,8 @@ const char *vbs_backend_last_error(const vbs_backend_ops_t *ops) {
     return "not available";
 }
 
-/* Try one backend, logging the outcome. Returns the ops on success,
- * NULL on failure. */
+ 
+
 static const vbs_backend_ops_t *probe_backend(const char *label,
                                               const vbs_backend_ops_t *ops) {
     bool ok = ops && ops->init && ops->init();
@@ -109,11 +109,11 @@ const vbs_backend_ops_t *vbs_backend_select(void) {
         }
     }
 
-    /* Auto-detect: every GPU backend in order, then the CPU fallback.
-     * Explicit-only backends (Native, until SASS kernels exist) are
-     * skipped here. A preferred backend that failed above is probed
-     * again here — its init is cached (probed once), so the second
-     * probe is cheap and logs the same failure. */
+     
+
+
+
+
     for (size_t i = 0; i < N_BACKENDS - 1; i++) {
         if (k_backends[i].explicit_only) continue;
         const vbs_backend_ops_t *got =
@@ -126,7 +126,7 @@ const vbs_backend_ops_t *vbs_backend_select(void) {
             return got;
         }
     }
-    /* CPU always initializes: the fallback cannot fail. */
+     
     (void)probe_backend("CPU", &g_vbs_cpu_backend);
     fprintf(stderr, "[VBS] backend selected: CPU (fallback — no GPU available)\n");
     return &g_vbs_cpu_backend;

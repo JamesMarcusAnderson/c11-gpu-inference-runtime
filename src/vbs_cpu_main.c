@@ -1,11 +1,11 @@
-/* vbs_cpu_main.c — the standalone CPU inference binary (vbs-cpu).
- *
- * Reads one line of whitespace-separated prompt token IDs from
- * stdin, runs greedy CPU inference, and writes one JSON result to
- * stdout. No tokenizer or model is bundled: the caller supplies
- * token IDs and the model path. Exit codes: 0 success, 1 runtime
- * failure, 64 usage error.
- */
+ 
+
+
+
+
+
+
+
 
 #include "vbs_cpu.h"
 #include "vbs_port.h"
@@ -24,7 +24,7 @@ static void print_usage(FILE *out) {
             "Write one JSON result to stdout. No tokenizer or model is bundled.\n");
 }
 
-/* Parse a non-negative decimal integer, fully consumed, no overflow. */
+ 
 static bool parse_number(const char *s, unsigned long long *v) {
     char *end = NULL;
     if (!s || !*s || *s == '-') return false;
@@ -42,10 +42,10 @@ typedef struct {
     bool dump_logits;
 } cpu_options_t;
 
-/* Parse argv. Returns 0 on success, 64 on any unknown or invalid
- * argument (usage already printed). A flag whose value is missing
- * or fails to parse is treated as unknown, exactly like a flag that
- * was never recognized. */
+ 
+
+
+
 static int parse_options(int argc, char **argv, cpu_options_t *o) {
     o->model_path = NULL;
     o->context = 256;
@@ -56,7 +56,7 @@ static int parse_options(int argc, char **argv, cpu_options_t *o) {
     for (int i = 1; i < argc; i++) {
         if (strcmp(argv[i], "--help") == 0) {
             print_usage(stdout);
-            return 1; /* help shown; caller exits 0 */
+            return 1;  
         } else if (strcmp(argv[i], "--model") == 0 && i + 1 < argc) {
             o->model_path = argv[++i];
         } else if (strcmp(argv[i], "--context") == 0 && i + 1 < argc &&
@@ -112,8 +112,8 @@ int main(int argc, char **argv) {
         goto done;
     }
 
-    /* Read one line of token IDs, bounded before parsing: at most
-     * 11 decimal digits + one space per ID. */
+     
+
     size_t n_prompt = 0;
     size_t line_cap = (size_t)o.context * 12 + 2;
     line = (char *)malloc(line_cap);

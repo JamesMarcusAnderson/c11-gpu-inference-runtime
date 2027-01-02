@@ -1,14 +1,14 @@
-/* vbs_specializer_bridge.c — the generated code's dispatch seam.
- *
- * The specializer emits a forward pass that calls these functions;
- * each one marshals its arguments into the canonical bridge order
- * (see the header) and dispatches through the bound backend.
- * Pipelines are per-(device, kind/type) constants: compiled once
- * and cached, instead of re-created on every dispatch. A compile
- * failure is swallowed here (the error text is discarded) and the
- * cache entry stays NULL, so the next dispatch retries the compile
- * and a failed pipeline silently no-ops the dispatch.
- */
+ 
+
+
+
+
+
+
+
+
+
+
 
 #include "vbs_specializer_bridge.h"
 #include <stdio.h>
@@ -74,8 +74,8 @@ void *vbs_bridge_get_block_dptr(size_t index) {
     return b->gpu_buffer ? b->gpu_buffer->internal_handle : NULL;
 }
 
-/* Pipeline caches, one per family. Compile failures leave a NULL
- * entry, so the next dispatch retries. */
+ 
+
 static void *cached_linear_pipeline(vbs_model_type_t type) {
     static void *cache[64];
     if ((unsigned)type >= 64 || !g_backend ||
@@ -115,7 +115,7 @@ static void *cached_embed_pipeline(vbs_model_type_t type) {
     return cache[type];
 }
 
-/* Wrap a raw device handle in a stack buffer struct for dispatch. */
+ 
 static vbs_buffer_t wrap_handle(void *handle) {
     vbs_buffer_t b;
     memset(&b, 0, sizeof(b));

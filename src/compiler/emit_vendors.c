@@ -1,20 +1,20 @@
-/* emit_vendors.c
- * Verum-Bespoke-Singularity — vendor GPU code emitters + validators.
- *
- * One file, three vendor targets: PTX (Flint), MSL (Onyx), GCN (AMD).
- * Each emitter turns an ast_function_t into that target's code; each
- * validator runs a lightweight structural check on the emitted
- * output. The kernel-IR emitter/validator live in
- * kernel_emit.c/kernel_validate.c; dispatch to all emitters lives
- * in driver.c.
- *
- * Kept external interface names: PTX, MSL, and GCN are the output
- * formats' own names — the emitted text must be valid PTX/MSL/GCN
- * or the target driver rejects it. The entry-point names
- * (ptx_emit_function, msl_emit_function, gcn_emit_function,
- * ptx_validate, gcn_validate, vbs_compile_to_ptx/msl/gcn) name the
- * output format and are called by driver.c and vbs_backend_test.c.
- */
+ 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 #include "../../include/vbs_compiler.h"
 #include "emit_buf.h"
@@ -24,17 +24,17 @@
 #include <stdio.h>
 #include <string.h>
 
-/* Section 1 — PTX text emitter (Flint).
- * Emits PTX 7.0 text from an ast_function_t. The PTX string is
- * handed to the Flint-path driver via cuModuleLoadDataEx() in
- * vbs_gpu_vendors.c — no nvcc, no cicc, no fatbin. Target: sm_80
- * (Ampere) — works on any sm_70+ (Volta/Turing/Ampere/Ada).
- *
- * Output buffer: vbs_textbuf_t from emit_buf.h (shared with the
- * MSL emitter below).
- */
+ 
 
-/* AST type -> PTX type suffix. */
+
+
+
+
+
+
+
+
+ 
 static const char *ptx_type(ast_type_t t) {
     if (t.ptr_depth > 0) return ".u64";
     switch (t.kind) {
@@ -47,14 +47,14 @@ static const char *ptx_type(ast_type_t t) {
     }
 }
 
-/* Fresh temporary register counter, reset per function. */
+ 
 static int g_tmp;
 
 static void fresh_reg(char *dst, size_t cap, const char *prefix) {
     snprintf(dst, cap, "%%%s%d", prefix, g_tmp++);
 }
 
-/* PTX arithmetic mnemonic for a binary operator code. */
+ 
 static const char *ptx_arith_op(int op) {
     switch (op) {
         case '+': return "add";
@@ -72,7 +72,7 @@ static void emit_expr_ptx(vbs_textbuf_t *b, ast_node_t *n, const char *dst_reg) 
             vbs_textbuf_fmt(b, "    mov.s32 %s, %lld;\n", dst_reg, n->u.int_val);
             break;
         case AST_FLOAT_LIT: {
-            /* memcpy, not a punned dereference (strict aliasing). */
+             
             uint32_t bits;
             memcpy(&bits, &n->u.float_val, sizeof(bits));
             vbs_textbuf_fmt(b, "    mov.f32 %s, 0f%08X;\n", dst_reg, bits);
@@ -99,9 +99,9 @@ static void emit_expr_ptx(vbs_textbuf_t *b, ast_node_t *n, const char *dst_reg) 
     }
 }
 
-/* PTX setp mnemonic for a comparison operator code, or NULL when
- * the code is not a comparison. Codes per the parser's binop
- * table: '=' is ==, '!' is !=, 'L' is <=, 'G' is >=. */
+ 
+
+
 static const char *ptx_cmp_op(int op) {
     switch (op) {
         case '<': return "lt";
@@ -114,13 +114,13 @@ static const char *ptx_cmp_op(int op) {
     }
 }
 
-/* Emit a FOR condition at the loop's FOR_COND label: evaluate the
- * condition into a fresh predicate register, branch back to
- * FOR_BODY while it holds, and branch to FOR_END when it does not,
- * so the loop can exit. A comparison condition becomes a setp on
- * its two operands; any other expression is evaluated and tested
- * against zero. A NULL condition (for (;;)) is an unconditional
- * branch back — that loop is meant to run forever. */
+ 
+
+
+
+
+
+
 static void emit_cond_ptx(vbs_textbuf_t *b, ast_node_t *cond, int lbl) {
     if (!cond) {
         vbs_textbuf_fmt(b, "    bra.uni FOR_BODY_%d;\n", lbl);
@@ -222,7 +222,7 @@ int ptx_emit_function(const ast_function_t *fn, char *out, size_t out_sz) {
     }
     vbs_textbuf_write(&b, ")\n{\n");
 
-    /* Load params from .param space into registers. */
+     
     for (int i = 0; i < fn->param_count; i++) {
         const char *ty = ptx_type(fn->params[i].type);
         vbs_textbuf_fmt(&b, "    .reg %s %%%s;\n", ty, fn->params[i].name);
@@ -237,13 +237,13 @@ int ptx_emit_function(const ast_function_t *fn, char *out, size_t out_sz) {
     return (b.pos > 0 && b.pos < out_sz) ? 0 : -1;
 }
 
-/* Section 2 — PTX text validator.
- * Lightweight structural check on the PTX text produced by
- * Section 1. Does NOT require ptxas or any GPU SDK — pure C11,
- * offline. Checks: magic header (.version + .target +
- * .address_size), at least one .entry, balanced braces, ret; in
- * each entry body, no malformed register names.
- */
+ 
+
+
+
+
+
+
 
 static int text_has(const char *hay, const char *needle) {
     return strstr(hay, needle) != NULL;
@@ -255,7 +255,7 @@ int ptx_validate(const char *ptx, size_t len, char *err, size_t err_sz) {
         return -1;
     }
 
-    /* 1. Required header directives. */
+     
     static const char *k_required[] = {
         ".version", ".target", ".address_size"
     };
@@ -267,13 +267,13 @@ int ptx_validate(const char *ptx, size_t len, char *err, size_t err_sz) {
         }
     }
 
-    /* 2. At least one kernel entry point. */
+     
     if (!text_has(ptx, ".entry") && !text_has(ptx, ".func")) {
         snprintf(err, err_sz, "ptx_validate: no .entry or .func found");
         return -1;
     }
 
-    /* 3. Balanced braces. */
+     
     int depth = 0;
     for (size_t i = 0; i < len; i++) {
         if (ptx[i] == '{') depth++;
@@ -288,13 +288,13 @@ int ptx_validate(const char *ptx, size_t len, char *err, size_t err_sz) {
         return -1;
     }
 
-    /* 4. ret; present. */
+     
     if (!text_has(ptx, "ret;")) {
         snprintf(err, err_sz, "ptx_validate: no ret; found in kernel body");
         return -1;
     }
 
-    /* 5. Spot check: if % appears, it must be followed by a letter. */
+     
     for (size_t i = 0; i + 1 < len; i++) {
         if (ptx[i] == '%') {
             char next = ptx[i + 1];
@@ -311,15 +311,15 @@ int ptx_validate(const char *ptx, size_t len, char *err, size_t err_sz) {
     return 0;
 }
 
-/* Section 3 — MSL text emitter (Onyx).
- * Emits Metal Shading Language source from an ast_function_t. The
- * MSL string is handed to MTLDevice
- * newLibraryWithSource:options:error: in vbs_gpu_vendors.c — no
- * xcrun, no metallib, no offline compilation.
- *
- * Output buffer: vbs_textbuf_t from emit_buf.h (shared with the
- * PTX emitter above).
- */
+ 
+
+
+
+
+
+
+
+
 
 static const char *msl_type(ast_type_t t) {
     if (t.ptr_depth > 0) {
@@ -333,14 +333,14 @@ static const char *msl_type(ast_type_t t) {
         case AST_TY_VOID:   return "void";
         case AST_TY_INT:    return "int";
         case AST_TY_FLOAT:  return "float";
-        case AST_TY_DOUBLE: return "float"; /* MSL has no double by default */
+        case AST_TY_DOUBLE: return "float";  
         case AST_TY_CHAR:   return "char";
         case AST_TY_SIZE_T: return "uint";
         default:            return "int";
     }
 }
 
-/* MSL infix spelling for a binary operator code. */
+ 
 static const char *msl_infix(int op) {
     switch (op) {
         case '+': return " + ";
@@ -479,8 +479,8 @@ int msl_emit_function(const ast_function_t *fn, char *out, size_t out_sz) {
     vbs_textbuf_fmt(&b, "kernel void %s(\n", fn->name);
 
     for (int i = 0; i < fn->param_count; i++) {
-        /* Every parameter line ends with a comma — including the
-         * last one, which the thread-position parameter follows. */
+         
+
         vbs_textbuf_fmt(&b, "    %s %s [[buffer(%d)]],\n",
                         msl_type(fn->params[i].type),
                         fn->params[i].name, i);
@@ -492,28 +492,28 @@ int msl_emit_function(const ast_function_t *fn, char *out, size_t out_sz) {
     return (b.pos > 0 && b.pos < out_sz) ? 0 : -1;
 }
 
-/* Section 4 — GCN ISA emitter (AMD gfx900 / Vega).
- * Emits GCN (Graphics Core Next) machine code words for AMD GPUs.
- * Target: gfx900 (Vega10) — ISA compatible with gfx906/gfx908/
- * gfx90a. Output is a flat array of 32-bit instruction words
- * ready for PM4 dispatch via the CP ring in
- * baremetal/phase2/gpu.c.
- * Instruction encoding reference: AMD GCN ISA 3.0 manual.
- *
- * The encodings below are the ISA's own bit layouts, written as
- * small functions rather than macros. (SOP1/SOP2 scalar encodings
- * exist in the ISA but no emitter in this file uses them, so only
- * the forms actually emitted are defined here.)
- */
-/* VOP2: vector operation, 2 sources. */
+ 
+
+
+
+
+
+
+
+
+
+
+
+
+ 
 static uint32_t gcn_vop2(uint32_t op, uint32_t vdst, uint32_t vsrc0, uint32_t vsrc1) {
     return (op << 25) | (vdst << 17) | (vsrc1 << 9) | vsrc0;
 }
-/* VOP1: vector operation, 1 source. */
+ 
 static uint32_t gcn_vop1(uint32_t op, uint32_t vdst, uint32_t vsrc0) {
     return 0x7E000000u | (op << 9) | (vdst << 17) | vsrc0;
 }
-/* FLAT: global memory load/store (64-bit, followed by a data word). */
+ 
 static uint32_t gcn_flat_load(uint32_t vdst, uint32_t vaddr) {
     return 0xDC500000u | (vdst << 24) | vaddr;
 }
@@ -521,7 +521,7 @@ static uint32_t gcn_flat_store(uint32_t vdata, uint32_t vaddr) {
     return 0xDC700000u | (vdata << 24) | vaddr;
 }
 
-#define GCN_S_ENDPGM 0xBF810000u /* end kernel */
+#define GCN_S_ENDPGM 0xBF810000u  
 
 static uint32_t gcn_v_add_f32(uint32_t d, uint32_t a, uint32_t b) {
     return gcn_vop2(0x01, d, a, b);
@@ -536,7 +536,7 @@ static uint32_t gcn_v_mov_b32(uint32_t d, uint32_t s) {
     return gcn_vop1(0x01, d, s);
 }
 
-/* Word output buffer: appends stop silently at capacity. */
+ 
 typedef struct {
     uint32_t *buf;
     size_t pos, cap;
@@ -551,7 +551,7 @@ static void gb_emit(gbuf_t *b, uint32_t word) {
     if (b->pos < b->cap) b->buf[b->pos++] = word;
 }
 
-/* Next free vector register; v0..vN hold the kernel arguments. */
+ 
 static int g_vreg = 4;
 
 static int emit_expr_gcn(gbuf_t *b, ast_node_t *n) {
@@ -560,13 +560,13 @@ static int emit_expr_gcn(gbuf_t *b, ast_node_t *n) {
         case AST_INT_LIT:
         case AST_FLOAT_LIT: {
             int dst = g_vreg++;
-            /* V_MOV_B32 with an inline constant — for simplicity
-             * use register 0 as the source. */
+             
+
             gb_emit(b, gcn_v_mov_b32((uint32_t)dst, 0));
             return dst;
         }
         case AST_VAR_REF:
-            /* Map the first few parameter names to VGPRs by index. */
+             
             return g_vreg - 1;
         case AST_BINOP: {
             int lreg = emit_expr_gcn(b, n->u.binop.lhs);
@@ -585,7 +585,7 @@ static int emit_expr_gcn(gbuf_t *b, ast_node_t *n) {
             int base = emit_expr_gcn(b, n->u.binop.lhs);
             int dst = g_vreg++;
             gb_emit(b, gcn_flat_load((uint32_t)dst, (uint32_t)base));
-            gb_emit(b, 0x00000000u); /* FLAT needs a 64-bit word — padding */
+            gb_emit(b, 0x00000000u);  
             return dst;
         }
         default:
@@ -593,11 +593,11 @@ static int emit_expr_gcn(gbuf_t *b, ast_node_t *n) {
     }
 }
 
-/* Emits one statement. Returns 0 on success, -1 for a statement
- * this emitter cannot express. A loop is refused: the emitter has
- * no branch or label support, so the only honest outcomes for a
- * loop are a real loop (not built yet) or a refusal — emitting the
- * body once would run it the wrong number of times. */
+ 
+
+
+
+
 static int emit_stmt_gcn(gbuf_t *b, ast_node_t *n) {
     if (!n) return 0;
     switch (n->kind) {
@@ -606,7 +606,7 @@ static int emit_stmt_gcn(gbuf_t *b, ast_node_t *n) {
                 if (emit_stmt_gcn(b, n->u.block.stmts[i]) != 0) return -1;
             return 0;
         case AST_DECL:
-            g_vreg++; /* allocate a VGPR slot */
+            g_vreg++;  
             if (n->u.decl.init) emit_expr_gcn(b, n->u.decl.init);
             return 0;
         case AST_RETURN:
@@ -614,14 +614,14 @@ static int emit_stmt_gcn(gbuf_t *b, ast_node_t *n) {
             gb_emit(b, GCN_S_ENDPGM);
             return 0;
         case AST_FOR:
-            /* No branch support: refuse rather than emit one pass. */
+             
             return -1;
         case AST_EXPR_STMT:
             emit_expr_gcn(b, n->u.expr_stmt.e);
             return 0;
         case AST_ASSIGN: {
             int src = emit_expr_gcn(b, n->u.binop.rhs);
-            /* Store back to the destination (subscript only). */
+             
             if (n->u.binop.lhs && n->u.binop.lhs->kind == AST_SUBSCRIPT) {
                 int base = emit_expr_gcn(b, n->u.binop.lhs->u.binop.lhs);
                 gb_emit(b, gcn_flat_store((uint32_t)src, (uint32_t)base));
@@ -640,29 +640,29 @@ int gcn_emit_function(const ast_function_t *fn,
 
     gbuf_t b;
     gb_init(&b, out, *out_words);
-    g_vreg = fn->param_count; /* params live in v0..vN */
+    g_vreg = fn->param_count;  
 
-    /* Kernel prologue: load 64-bit base addresses from SGPRs into VGPRs. */
+     
     for (int i = 0; i < fn->param_count && i < 8; i++)
         gb_emit(&b, gcn_v_mov_b32((uint32_t)i, (uint32_t)i));
 
     if (emit_stmt_gcn(&b, fn->body) != 0) return -1;
 
-    /* Ensure S_ENDPGM is always present. */
+     
     gb_emit(&b, GCN_S_ENDPGM);
 
     *out_words = b.pos;
     return (b.pos > 0) ? 0 : -1;
 }
 
-/* Section 5 — GCN ISA binary validator.
- * Structural validation of GCN words produced by Section 4. No AMD
- * toolchain required — pure C11, offline.
- * Checks: nonzero word count; S_ENDPGM (0xBF810000) present and
- * the last non-padding word; no illegal encodings (upper nibble
- * 0xF reserved in GCN3); FLAT instructions always followed by a
- * data word.
- */
+ 
+
+
+
+
+
+
+
 
 #define GCN_FLAT_MASK   0xFC000000u
 #define GCN_FLAT_PREFIX 0xDC000000u
@@ -674,7 +674,7 @@ int gcn_validate(const uint32_t *words, size_t word_count,
         return -1;
     }
 
-    /* 1. S_ENDPGM present. */
+     
     int endpgm_found = 0;
     size_t endpgm_pos = 0;
     for (size_t i = 0; i < word_count; i++) {
@@ -688,7 +688,7 @@ int gcn_validate(const uint32_t *words, size_t word_count,
         return -1;
     }
 
-    /* 2. S_ENDPGM should be the last meaningful word. */
+     
     for (size_t i = endpgm_pos + 1; i < word_count; i++) {
         if (words[i] != 0x00000000u && words[i] != GCN_S_ENDPGM) {
             snprintf(err, err_sz,
@@ -697,7 +697,7 @@ int gcn_validate(const uint32_t *words, size_t word_count,
         }
     }
 
-    /* 3. FLAT instructions must come in pairs (64-bit). */
+     
     for (size_t i = 0; i + 1 < word_count; i++) {
         if ((words[i] & GCN_FLAT_MASK) == GCN_FLAT_PREFIX) {
             if (i + 1 >= word_count) {
@@ -705,11 +705,11 @@ int gcn_validate(const uint32_t *words, size_t word_count,
                          "gcn_validate: FLAT instruction at word %zu missing data word", i);
                 return -1;
             }
-            i++; /* skip the data word */
+            i++;  
         }
     }
 
-    /* 4. No 0xFFxxxxxx encodings — reserved in GCN3. */
+     
     for (size_t i = 0; i < word_count; i++) {
         if ((words[i] >> 24) == 0xFF) {
             snprintf(err, err_sz,

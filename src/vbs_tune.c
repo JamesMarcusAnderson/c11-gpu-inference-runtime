@@ -1,4 +1,4 @@
-/* vbs_tune.c — per-machine autotune profiles embedded in the binary. */
+ 
 #include "vbs_tune.h"
 #include "vbs_sha256.h"
 #include "vbs_port.h"
@@ -17,8 +17,8 @@ void vbs_tune_profile_init(vbs_tune_profile_t *p) {
     p->generated_unix = (uint64_t)time(NULL);
 }
 
-/* Append a field to a trait string; a field that does not fit
- * whole is dropped, never truncated. */
+ 
+
 static void append_field(char *buf, size_t cap, size_t *len, const char *s) {
     size_t n = strlen(s);
     if (*len + n + 1 >= cap) return;
@@ -27,13 +27,13 @@ static void append_field(char *buf, size_t cap, size_t *len, const char *s) {
     buf[*len] = '\0';
 }
 
-/* Trim trailing newlines and spaces from a length. */
+ 
 static size_t trim_right_len(const char *s, size_t n) {
     while (n && (s[n - 1] == '\n' || s[n - 1] == ' ')) n--;
     return n;
 }
 
-/* Read the first line of a small sysfs/proc file, trailing-trimmed. */
+ 
 static bool read_trimmed_line(const char *path, char *out, size_t cap) {
     FILE *f = fopen(path, "r");
     if (!f) return false;
@@ -47,7 +47,7 @@ static bool read_trimmed_line(const char *path, char *out, size_t cap) {
     return ok;
 }
 
-/* Read the first "model name" line and the flags line from /proc/cpuinfo. */
+ 
 static void cpuinfo_fields(char *model, size_t model_cap, char *flags, size_t flags_cap) {
     model[0] = '\0';
     flags[0] = '\0';
@@ -81,8 +81,8 @@ static void cpuinfo_fields(char *model, size_t model_cap, char *flags, size_t fl
     fclose(f);
 }
 
-/* Whole-word flag search: the name must be bounded by spaces (or
- * the string ends) on both sides. */
+ 
+
 static bool has_flag(const char *flags, const char *name) {
     size_t n = strlen(name);
     const char *p = flags;
@@ -100,7 +100,7 @@ bool vbs_tune_fingerprint(char *out, size_t cap) {
     cpuinfo_fields(model, sizeof(model), flags, sizeof(flags));
     if (!model[0]) snprintf(model, sizeof(model), "unknown-cpu");
 
-    /* Normalize: keep only the tokens that affect kernel ranking. */
+     
     char traits[1024];
     size_t len = 0;
     traits[0] = '\0';
@@ -129,7 +129,7 @@ bool vbs_tune_fingerprint(char *out, size_t cap) {
         append_field(traits, sizeof(traits), &len, tmp);
     }
 
-    /* Fingerprint = sha256 of the trait string, first 16 hex chars. */
+     
     vbs_sha256_ctx_t ctx;
     vbs_sha256_init(&ctx);
     vbs_sha256_update(&ctx, traits, strlen(traits));
@@ -142,7 +142,7 @@ bool vbs_tune_fingerprint(char *out, size_t cap) {
     return true;
 }
 
-/* --- JSON (machine-written format; parser is intentionally strict) --- */
+ 
 
 bool vbs_tune_write_json(const vbs_tune_profile_t *p, const char *path) {
     FILE *f = fopen(path, "w");
@@ -202,7 +202,7 @@ bool vbs_tune_parse_json(vbs_tune_profile_t *p, const char *json, size_t len) {
     }
     double gen = 0;
     if (json_double_field(json, "generated_unix", &gen)) p->generated_unix = (uint64_t)gen;
-    /* Per-type entries: find each type's object, then its variant/ns. */
+     
     for (int i = 0; i < VBS_HOT_NTYPES; i++) {
         char pat[96];
         snprintf(pat, sizeof(pat), "\"%s\"", vbs_hot_type_name(i));
@@ -232,7 +232,7 @@ bool vbs_tune_read_json(vbs_tune_profile_t *p, const char *path) {
     return vbs_tune_parse_json(p, buf, n);
 }
 
-/* --- Embedded section read-back (Linux ELF64) --- */
+ 
 
 bool vbs_tune_load_embedded(vbs_tune_profile_t *p, char *err, size_t err_cap) {
 #if !defined(__linux__)
@@ -269,7 +269,7 @@ bool vbs_tune_load_embedded(vbs_tune_profile_t *p, char *err, size_t err_cap) {
         snprintf(err, err_cap, "cannot read section headers");
         goto done;
     }
-    /* Section-name string table. */
+     
     {
         Elf64_Shdr *strsh = &sh[eh.e_shstrndx];
         strtab = (char *)malloc(strsh->sh_size ? (size_t)strsh->sh_size : 1);

@@ -1,13 +1,13 @@
-/* vbs_fabric.c — the memory fabric.
- *
- * Tracks where every tensor's weights live (VRAM, host RAM, NVMe,
- * or the model file) and moves them between tiers on demand.
- * VRAM is a soft-budgeted cache: faulting a block in evicts the
- * least-recently-used unpinned block on that device until there is
- * room. Blocks start at FILE_SOURCE (the model mmap) and are
- * uploaded only when a VRAM preference fits the budget at
- * registration time, or when faulted in later.
- */
+ 
+
+
+
+
+
+
+
+
+
 
 #include "vbs_fabric.h"
 #include "vbs_port.h"
@@ -68,7 +68,7 @@ void vbs_fabric_free(vbs_fabric_t *f) {
     free(f);
 }
 
-/* Index of a device in the system profile, or -1 when unknown. */
+ 
 static int find_device_index(const vbs_fabric_t *f, const vbs_device_t *d) {
     for (size_t i = 0; i < f->sys->n_gpus; i++) {
         if (f->sys->gpus[i].device == d) return (int)i;
@@ -128,8 +128,8 @@ bool vbs_fabric_make_room(vbs_fabric_t *f, vbs_device_t *device,
     if (available >= bytes_needed) return true;
 
     while (f->vram_in_use[di] + bytes_needed > f->vram_budget[di]) {
-        /* Evict the least-recently-used unpinned block on this
-         * device. Ties keep the earliest-registered block. */
+         
+
         vbs_memory_block_t *victim = NULL;
         uint64_t oldest_tick = UINT64_MAX;
         for (size_t i = 0; i < f->n_blocks; i++) {

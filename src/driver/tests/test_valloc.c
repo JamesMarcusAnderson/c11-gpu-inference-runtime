@@ -1,8 +1,8 @@
-/* test_valloc.c — GPU VA allocator tests (pure logic, no hardware).
- *
- * Region used: base 0x100000000 (4 GiB), size 16 MiB — the same
- * shape as the Turing UMD region, scaled down.
- */
+ 
+
+
+
+
 
 #include <stdint.h>
 
@@ -10,7 +10,7 @@
 #include "vbs_drv.h"
 
 #define VA_BASE 0x100000000ULL
-#define VA_SIZE 0x1000000ULL /* 16 MiB */
+#define VA_SIZE 0x1000000ULL  
 
 static void test_basic_alloc_free(void) {
     vbs_drv_va_space_t va;
@@ -27,7 +27,7 @@ static void test_basic_alloc_free(void) {
           "third alloc succeeds");
     CHECK_EQ_U64(a2, VA_BASE + 0x3000, "third alloc follows the second");
 
-    /* Free the middle block and re-allocate: first-fit reuses it. */
+     
     CHECK(vbs_drv_va_free(&va, a1, 0x2000) == VBS_DRV_OK,
           "free of the middle block succeeds");
     uint64_t a3 = 0;
@@ -37,7 +37,7 @@ static void test_basic_alloc_free(void) {
     CHECK(vbs_drv_va_free(&va, a0, 0x1000) == VBS_DRV_OK, "free a0");
     CHECK(vbs_drv_va_free(&va, a2, 0x1000) == VBS_DRV_OK, "free a2");
     CHECK(vbs_drv_va_free(&va, a3, 0x800) == VBS_DRV_OK, "free a3");
-    /* Everything freed: the whole region is allocatable again. */
+     
     uint64_t all = 0;
     CHECK(vbs_drv_va_alloc(&va, VA_SIZE, 0x1000, &all) == VBS_DRV_OK,
           "whole region allocatable after all frees (coalescing works)");
@@ -49,7 +49,7 @@ static void test_alignment(void) {
     CHECK(vbs_drv_va_init(&va, VA_BASE, VA_SIZE) == VBS_DRV_OK,
           "va_init succeeds");
     uint64_t a = 0;
-    /* Take 4 KiB so the next aligned alloc must skip ahead. */
+     
     CHECK(vbs_drv_va_alloc(&va, 0x1000, 0x1000, &a) == VBS_DRV_OK,
           "unaligned-context alloc succeeds");
     uint64_t b = 0;
@@ -57,7 +57,7 @@ static void test_alignment(void) {
           "64 KiB-aligned alloc succeeds");
     CHECK((b & 0xffffu) == 0, "aligned alloc is 64 KiB-aligned");
     CHECK_EQ_U64(b, VA_BASE + 0x10000, "aligned alloc skips to the boundary");
-    /* The gap left by alignment is still usable. */
+     
     uint64_t c = 0;
     CHECK(vbs_drv_va_alloc(&va, 0x1000, 0x1000, &c) == VBS_DRV_OK,
           "alloc into the alignment gap succeeds");
@@ -96,8 +96,8 @@ static void test_coalescing(void) {
     CHECK(vbs_drv_va_alloc(&va, 0x1000, 0x1000, &a) == VBS_DRV_OK, "alloc a");
     CHECK(vbs_drv_va_alloc(&va, 0x1000, 0x1000, &b) == VBS_DRV_OK, "alloc b");
     CHECK(vbs_drv_va_alloc(&va, 0x1000, 0x1000, &c) == VBS_DRV_OK, "alloc c");
-    /* Free in an order that forces both merge directions: outer
-     * blocks first, then the middle one. */
+     
+
     CHECK(vbs_drv_va_free(&va, a, 0x1000) == VBS_DRV_OK, "free a");
     CHECK(vbs_drv_va_free(&va, c, 0x1000) == VBS_DRV_OK, "free c");
     CHECK(vbs_drv_va_free(&va, b, 0x1000) == VBS_DRV_OK, "free b");
@@ -118,7 +118,7 @@ static void test_validation(void) {
     CHECK(vbs_drv_va_init(&va, UINT64_MAX - 0xfff, 0x1000) ==
               VBS_DRV_ERR_INVALID_ARG,
           "va_init rejects a base+size overflow");
-    /* Uninitialized (not ready) allocator. */
+     
     vbs_drv_va_space_t dead = { 0 };
     CHECK(vbs_drv_va_alloc(&dead, 0x1000, 0x1000, &a) ==
               VBS_DRV_ERR_INVALID_ARG,
@@ -141,7 +141,7 @@ static void test_validation(void) {
               VBS_DRV_ERR_INVALID_ARG,
           "alloc rejects NULL VA space");
 
-    /* Free validation: unknown ranges, double frees, overlaps. */
+     
     CHECK(vbs_drv_va_alloc(&va, 0x1000, 0x1000, &a) == VBS_DRV_OK,
           "alloc for free-validation");
     CHECK(vbs_drv_va_free(&va, VA_BASE + 0x1000, 0x1000) ==
@@ -158,7 +158,7 @@ static void test_validation(void) {
           "free of the real allocation succeeds");
     CHECK(vbs_drv_va_free(&va, a, 0x1000) == VBS_DRV_ERR_INVALID_ARG,
           "double free is rejected");
-    /* The allocator is still intact after all the rejected frees. */
+     
     CHECK(va.free_count == 1, "allocator intact after bad frees");
     CHECK_EQ_U64(va.free_blocks[0].size, VA_SIZE,
                  "whole region free after the valid free");

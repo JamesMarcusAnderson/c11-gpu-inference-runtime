@@ -1,70 +1,70 @@
-/* vbs_backend_gpu.c — the universal GPU backend.
- *
- * One backend that runs on AMD, NVIDIA, Intel (and Apple via MoltenVK),
- * behind the canonical interface (include/vbs_backend.h). The GPU
- * driver is loaded at runtime; there is no link-time dependency on a
- * driver library and no GPU SDK is needed to build this file — the
- * small subset of the driver ABI used here is declared by hand below,
- * and every struct size is checked with _Static_assert against the
- * values measured from the real driver header.
- *
- * How it works:
- *   - init: open the driver, create an instance, pick the best
- *     physical device with a compute queue (discrete > integrated >
- *     virtual > CPU), create one logical device + one compute queue.
- *     If the driver is missing, no ICD is installed, or no device has
- *     a compute queue, init returns false and the engine falls back
- *     to the CPU backend (see vbs_backend_select.c). A CPU-class
- *     device (a software driver) is accepted but logged as a software
- *     device: it executes real GPU compute, correctly, just not on
- *     a GPU.
- *   - kernels: precompiled kernel modules (kernels/gpu_kernels.spv.h,
- *     generated from the GLSL sources in kernels/gpu/ by
- *     kernels/build-kernels.sh; every module passed the external
- *     validator). Each module is re-checked with the in-repo
- *     structural validator (vbs_kernel_validate) before the driver
- *     ever sees it. The engine's own kernel emitter
- *     (vbs_compile_to_kernel) is wired through
- *     vbs_gpu_compile_kernel_source() for source-level kernels, but
- *     that emitter currently produces a structural shell with no body
- *     codegen, so it is NOT used for real dispatch (see vbs_gpu.h).
- *   - buffers: one driver buffer + dedicated HOST_VISIBLE|HOST_COHERENT
- *     memory per vbs_buffer_t, mapped persistently. host_ptr IS the
- *     mapped pointer, so the slice executor's staging writes land
- *     directly in device-visible memory and no copies are needed.
- *   - dispatch: one descriptor set per pipeline (updated per dispatch),
- *     one one-shot command buffer + fence per dispatch, synchronous.
- *     Workgroup counts come from the problem size and each kernel's
- *     fixed local size; the bridge's grid_x / block_x hints are
- *     ignored (they belong to another vendor's launch model) —
- *     documented in dispatch_primitive.
- *   - multi-device: v1 supports ONE device (the best). The ops table
- *     allows more, but per-device pipelines/pools would multiply the
- *     state; single-device is correct and sufficient for the engine,
- *     which uses device 0 as primary.
- *
- * Honest limits:
- *   - No real GPU was available in the build VM; execution was verified
- *     on a conformant software driver. Real-hardware performance
- *     numbers need a real GPU.
- *   - Linear/embed types without a kernel module (Q5_*, Q2_K, Q3_K,
- *     Q5_K, Q8_1, BF16, ...) are REFUSED with an error, not faked.
- *     The CPU backend covers those types.
- *   - HOST_VISIBLE|HOST_COHERENT memory is required; a device without
- *     such a memory type fails init (all desktop drivers provide one).
- *
- * This backend's Verum-native name is Basalt (basalt is the original
- * touchstone stone; this is the universal path every host is assayed
- * on first). Every identifier here is ours, including the registry
- * symbol g_vbs_basalt_backend and the VBS_BACKEND_BASALT enumerator.
- * The only external names left are data the machine resolves: the
- * driver entry-point strings ("vkCreateInstance",
- * "vkCreateShaderModule", ...) passed to the loader, and the loader
- * filenames ("libvulkan.so.1", "libvulkan.dylib", "libMoltenVK.dylib",
- * "vulkan-1.dll"). The Vk* type names are the driver ABI's own
- * vocabulary — this file declares that ABI by hand to mirror it
- * exactly, the same status as its entry-point names.
- */
+ 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 #include "vbs_backend.h"
 #include "vbs_gpu.h"
@@ -79,24 +79,24 @@
 
 #include "../kernels/gpu_kernels.spv.h"
 
-/* ================================================================== */
-/* Driver ABI declarations (no SDK headers).                          */
-/* Struct sizes verified against the real driver header               */
-/* (libvulkan-dev 1.3.275): see _Static_asserts below.                */
-/*                                                                    */
-/* The layouts below are the driver's ABI: field order and sizes are  */
-/* dictated by the specification, not a matter of style. The names    */
-/* are ours (vbs_gapi_*); the entry-point strings in the loader are   */
-/* the driver's own names and stay literal.                           */
-/* ================================================================== */
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
 
 typedef uint32_t vbs_gapi_flags_t;
 typedef uint32_t vbs_gapi_bool32_t;
 typedef uint64_t vbs_gapi_size_t;
 typedef int32_t  vbs_gapi_result_t;
 
-/* Dispatchable handles are pointers; non-dispatchable handles are
- * 64-bit values. */
+ 
+
 typedef void *vbs_gapi_instance_t;
 typedef void *vbs_gapi_physical_device_t;
 typedef void *vbs_gapi_device_t;
@@ -121,7 +121,7 @@ typedef uint64_t vbs_gapi_fence_t;
 #define VBS_GAPI_ERROR_OUT_OF_HOST_MEMORY (-1)
 #define VBS_GAPI_ERROR_INITIALIZATION_FAILED (-3)
 
-/* Structure type tags (specification values). */
+ 
 #define VBS_GAPI_STYPE_APPLICATION_INFO 0
 #define VBS_GAPI_STYPE_INSTANCE_CREATE_INFO 1
 #define VBS_GAPI_STYPE_DEVICE_QUEUE_CREATE_INFO 2
@@ -142,14 +142,14 @@ typedef uint64_t vbs_gapi_fence_t;
 #define VBS_GAPI_STYPE_COMMAND_BUFFER_ALLOCATE_INFO 40
 #define VBS_GAPI_STYPE_COMMAND_BUFFER_BEGIN_INFO 42
 
-/* Physical device classes (specification values). */
+ 
 #define VBS_GAPI_DEVICE_OTHER 0
 #define VBS_GAPI_DEVICE_INTEGRATED_GPU 1
 #define VBS_GAPI_DEVICE_DISCRETE_GPU 2
 #define VBS_GAPI_DEVICE_VIRTUAL_GPU 3
 #define VBS_GAPI_DEVICE_CPU 4
 
-/* Flag bits (specification values). */
+ 
 #define VBS_GAPI_QUEUE_COMPUTE_BIT 0x00000002u
 #define VBS_GAPI_BUFFER_USAGE_STORAGE_BIT 0x00000020u
 #define VBS_GAPI_SHARING_EXCLUSIVE 0
@@ -191,7 +191,7 @@ typedef struct {
     uint32_t deviceID;
     uint32_t deviceType;
     char deviceName[256];
-    uint8_t _limits_and_sparse[548]; /* sizeof == 824, like the real struct */
+    uint8_t _limits_and_sparse[548];  
 } vbs_gapi_physical_device_properties_t;
 
 typedef struct {
@@ -405,9 +405,9 @@ typedef struct {
     vbs_gapi_flags_t flags;
 } vbs_gapi_fence_create_info_t;
 
-/* ABI checks: sizes measured from the real driver header (1.3.275).
- * If any of these fail, the struct above no longer matches the ABI
- * and every call using it would corrupt the driver's stack frame. */
+ 
+
+
 _Static_assert(sizeof(vbs_gapi_application_info_t) == 48, "driver abi");
 _Static_assert(sizeof(vbs_gapi_instance_create_info_t) == 64, "driver abi");
 _Static_assert(sizeof(vbs_gapi_physical_device_properties_t) == 824, "driver abi");
@@ -436,7 +436,7 @@ _Static_assert(sizeof(vbs_gapi_command_buffer_begin_info_t) == 32, "driver abi")
 _Static_assert(sizeof(vbs_gapi_submit_info_t) == 72, "driver abi");
 _Static_assert(sizeof(vbs_gapi_fence_create_info_t) == 24, "driver abi");
 
-/* Driver entry-point signatures (specification prototypes). */
+ 
 typedef void *(*vbs_gapi_get_instance_proc_addr_fn)(vbs_gapi_instance_t, const char *);
 typedef void *(*vbs_gapi_get_device_proc_addr_fn)(vbs_gapi_device_t, const char *);
 typedef vbs_gapi_result_t (*vbs_gapi_create_instance_fn)(const vbs_gapi_instance_create_info_t *, const void *, vbs_gapi_instance_t *);
@@ -477,27 +477,27 @@ typedef vbs_gapi_result_t (*vbs_gapi_wait_for_fences_fn)(vbs_gapi_device_t, uint
 typedef vbs_gapi_result_t (*vbs_gapi_queue_submit_fn)(vbs_gapi_queue_t, uint32_t, const vbs_gapi_submit_info_t *, vbs_gapi_fence_t);
 typedef vbs_gapi_result_t (*vbs_gapi_queue_wait_idle_fn)(vbs_gapi_queue_t);
 
-/* ================================================================== */
-/* Backend state                                                      */
-/* ================================================================== */
+ 
+ 
+ 
 
-/* One global backend instance. */
+ 
 static struct {
-    void *handle; /* dlopen handle for the driver library */
+    void *handle;  
     bool ready;
-    bool probed;  /* init attempted once; a failure is not retried */
+    bool probed;   
     bool software_device;
     vbs_gapi_instance_t instance;
     vbs_gapi_physical_device_t phys;
     vbs_gapi_device_t device;
     vbs_gapi_queue_t queue;
     uint32_t queue_family;
-    uint32_t mem_type_index; /* HOST_VISIBLE | HOST_COHERENT */
+    uint32_t mem_type_index;  
     vbs_gapi_command_pool_t cmd_pool;
     vbs_gapi_command_buffer_t cmd;
     vbs_gapi_descriptor_pool_t desc_pool;
     vbs_gapi_fence_t fence;
-    /* Loaded entry points (driver names; the loader fills these). */
+     
     vbs_gapi_get_instance_proc_addr_fn vkGetInstanceProcAddr;
     vbs_gapi_get_device_proc_addr_fn vkGetDeviceProcAddr;
     vbs_gapi_create_instance_fn vkCreateInstance;
@@ -552,7 +552,7 @@ static void gpu_fail(const char *msg) {
 static vbs_device_t g_gpu_devices[1];
 static int g_gpu_dev_count = 0;
 
-/* One driver buffer + dedicated host-visible memory per engine buffer. */
+ 
 typedef struct {
     vbs_gapi_buffer_t buf;
     vbs_gapi_device_memory_t mem;
@@ -560,25 +560,25 @@ typedef struct {
     size_t size;
 } vbs_gpu_buffer_wrap_t;
 
-/* A compiled compute pipeline (linear, embed, or primitive). */
+ 
 typedef struct {
-    vbs_prim_pipeline_t base; /* MUST be first: dispatch casts to this */
+    vbs_prim_pipeline_t base;  
     vbs_gapi_pipeline_t pipeline;
     vbs_gapi_pipeline_layout_t layout;
     vbs_gapi_descriptor_set_t set;
     uint32_t n_bindings;
-    vbs_model_type_t type;    /* weight type for linear/embed */
-    const char *kernel_name;  /* for diagnostics */
+    vbs_model_type_t type;     
+    const char *kernel_name;   
 } vbs_gpu_pipeline_wrap_t;
 
-/* ================================================================== */
-/* Loader + init                                                      */
-/* ================================================================== */
+ 
+ 
+ 
 
-/* Load one entry point through the given resolver and fail if it is
- * missing. The function-pointer type is passed explicitly — no
- * __typeof__ (not valid C11, not accepted by MSVC). The field name
- * is the entry-point name, so #field is the lookup string. */
+ 
+
+
+
 #define GPU_LOAD(getter, handle, field, type)                                   \
     do {                                                                        \
         g_gpu.field = (type)(getter)((handle), #field);                         \
@@ -590,8 +590,8 @@ typedef struct {
         }                                                                       \
     } while (0)
 
-/* dlopen candidates: Linux, macOS (MoltenVK), Windows. Tried in
- * order; the first that opens wins. */
+ 
+
 static const char *const k_gpu_lib_names[] = {
     "libvulkan.so.1", "libvulkan.so",
     "libvulkan.dylib", "libMoltenVK.dylib",
@@ -706,8 +706,8 @@ static bool gpu_load_device_fns(void) {
 
 #undef GPU_LOAD
 
-/* Device preference: discrete GPU first, then integrated, virtual,
- * CPU-class (software driver), other. */
+ 
+
 static int gpu_device_score(uint32_t type) {
     switch (type) {
     case VBS_GAPI_DEVICE_DISCRETE_GPU: return 4;
@@ -718,9 +718,9 @@ static int gpu_device_score(uint32_t type) {
     }
 }
 
-/* Pick a memory type among the bits allowed by type_bits. Prefer
- * HOST_VISIBLE|HOST_COHERENT|DEVICE_LOCAL, fall back to
- * HOST_VISIBLE|HOST_COHERENT. */
+ 
+
+
 static bool gpu_find_memory_type(uint32_t type_bits, uint32_t *out) {
     vbs_gapi_physical_device_memory_properties_t mp;
     g_gpu.vkGetPhysicalDeviceMemoryProperties(g_gpu.phys, &mp);
@@ -742,7 +742,7 @@ static bool gpu_find_memory_type(uint32_t type_bits, uint32_t *out) {
 
 static bool gpu_init(void) {
     if (g_gpu.ready) return true;
-    if (g_gpu.probed) return false; /* probed once, failed; don't retry */
+    if (g_gpu.probed) return false;  
     g_gpu.probed = true;
 
     if (!gpu_load_loader()) return false;
@@ -781,7 +781,7 @@ static bool gpu_init(void) {
     }
     g_gpu.vkEnumeratePhysicalDevices(g_gpu.instance, &n_devs, devs);
 
-    /* Pick the best device that has a compute queue. */
+     
     int best_score = -1;
     vbs_gapi_physical_device_properties_t best_props;
     uint32_t best_family = 0;
@@ -841,7 +841,7 @@ static bool gpu_init(void) {
     g_gpu.vkGetDeviceQueue(g_gpu.device, best_family, 0, &g_gpu.queue);
     if (!gpu_load_device_fns()) return false;
 
-    /* Memory type: probe with a dummy 1-byte buffer's requirements. */
+     
     {
         vbs_gapi_buffer_create_info_t bci;
         memset(&bci, 0, sizeof(bci));
@@ -863,7 +863,7 @@ static bool gpu_init(void) {
         }
     }
 
-    /* Command pool + one primary command buffer + fence. */
+     
     vbs_gapi_command_pool_create_info_t cpci;
     memset(&cpci, 0, sizeof(cpci));
     cpci.sType = VBS_GAPI_STYPE_COMMAND_POOL_CREATE_INFO;
@@ -894,7 +894,7 @@ static bool gpu_init(void) {
         return false;
     }
 
-    /* Descriptor pool: 64 sets x up to 8 descriptors. */
+     
     vbs_gapi_descriptor_pool_size_t psize = { VBS_GAPI_DESCRIPTOR_STORAGE_BUFFER, 512 };
     vbs_gapi_descriptor_pool_create_info_t dpci;
     memset(&dpci, 0, sizeof(dpci));
@@ -908,15 +908,15 @@ static bool gpu_init(void) {
         return false;
     }
 
-    /* Publish the one device. */
+     
     memset(&g_gpu_devices[0], 0, sizeof(g_gpu_devices[0]));
     snprintf(g_gpu_devices[0].name, sizeof(g_gpu_devices[0].name), "Basalt %.100s%s",
              best_props.deviceName, g_gpu.software_device ? " [software]" : "");
     g_gpu_devices[0].type = VBS_BACKEND_BASALT;
-    /* Nominal 1 GiB caps: the real bound is host RAM via HOST_VISIBLE
-     * memory; precise heap accounting needs per-heap enumeration and
-     * is a v2 improvement, not a correctness issue: alloc failures are
-     * reported honestly at alloc time. */
+     
+
+
+
     g_gpu_devices[0].max_working_set_bytes = 1ull << 30;
     g_gpu_devices[0].max_buffer_bytes = 1ull << 30;
     g_gpu_devices[0].internal_handle = NULL;
@@ -926,9 +926,9 @@ static bool gpu_init(void) {
     return true;
 }
 
-/* ================================================================== */
-/* Buffers                                                            */
-/* ================================================================== */
+ 
+ 
+ 
 
 static size_t gpu_get_device_count(void) {
     if (!gpu_init()) return 0;
@@ -941,7 +941,7 @@ static vbs_device_t *gpu_get_device(size_t index) {
 }
 
 static vbs_buffer_t *gpu_alloc_buffer(vbs_device_t *dev, size_t bytes, bool shared) {
-    (void)shared; /* all GPU memory here is host-visible by design */
+    (void)shared;  
     if (!g_gpu.ready && !gpu_init()) return NULL;
     if (bytes == 0) bytes = 1;
 
@@ -994,7 +994,7 @@ static vbs_buffer_t *gpu_alloc_buffer(vbs_device_t *dev, size_t bytes, bool shar
         return NULL;
     }
     b->internal_handle = w;
-    b->host_ptr = w->mapped; /* staging writes go straight to device memory */
+    b->host_ptr = w->mapped;  
     b->size = bytes;
     b->device = dev;
     return b;
@@ -1015,7 +1015,7 @@ static void gpu_free_buffer(vbs_buffer_t *b) {
 static bool gpu_copy_to_device(vbs_buffer_t *dst, const void *src, size_t bytes) {
     if (!dst || !dst->host_ptr || !src) return false;
     if (bytes > dst->size) return false;
-    memcpy(dst->host_ptr, src, bytes); /* HOST_COHERENT: visible immediately */
+    memcpy(dst->host_ptr, src, bytes);  
     return true;
 }
 
@@ -1031,9 +1031,9 @@ static void gpu_synchronize_device(vbs_device_t *dev) {
     if (g_gpu.ready) g_gpu.vkQueueWaitIdle(g_gpu.queue);
 }
 
-/* ================================================================== */
-/* Kernel table                                                       */
-/* ================================================================== */
+ 
+ 
+ 
 
 typedef struct {
     const char *name;
@@ -1041,12 +1041,12 @@ typedef struct {
     size_t n_words;
 } vbs_kernel_entry_t;
 
-/* NOTE: n_words is computed with sizeof, not the vbs_kernel_*_words
- * variables from gpu_kernels.spv.h. Those are `static const size_t`
- * variables, which are NOT constant expressions in C — so they cannot
- * initialize a file-scope table. GCC/Clang accept them as an extension;
- * MSVC rejects them (error C2099, first MSVC run 2026-11-17). sizeof
- * is a true constant expression on every compiler. */
+ 
+
+
+
+
+
 #define VBS_KERNEL_ENTRY(nm) { #nm, vbs_kernel_##nm, \
     sizeof(vbs_kernel_##nm) / sizeof(uint32_t) }
 
@@ -1082,8 +1082,8 @@ static const vbs_kernel_entry_t *gpu_find_kernel(const char *name) {
     return NULL;
 }
 
-/* Kernel name per op kind / weight type. Types with no kernel return
- * NULL and the op is refused — never faked. */
+ 
+
 static const char *gpu_linear_kernel(vbs_model_type_t type) {
     switch (type) {
     case VBS_MODEL_TYPE_F32: return "matvec_f32";
@@ -1124,29 +1124,29 @@ static const char *gpu_prim_kernel(vbs_op_kind_t kind) {
     }
 }
 
-/* Number of storage-buffer bindings per kernel. */
+ 
 static uint32_t gpu_kernel_bindings(const char *name) {
     if (strcmp(name, "rope") == 0) return 1;
     if (strncmp(name, "embed_", 6) == 0) return 2;
     if (strcmp(name, "kv_cache_store") == 0) return 4;
     if (strcmp(name, "attention_gqa") == 0) return 4;
-    return 3; /* add, silu_mul, rms_norm, matvec_* */
+    return 3;  
 }
 
-/* Push-constant size per kernel (bytes). */
+ 
 static uint32_t gpu_kernel_push_size(const char *name) {
-    if (strncmp(name, "matvec_", 7) == 0) return 24; /* 6 x u32 */
+    if (strncmp(name, "matvec_", 7) == 0) return 24;  
     if (strcmp(name, "attention_gqa") == 0) return 24;
     if (strcmp(name, "kv_cache_store") == 0) return 16;
     if (strcmp(name, "rope") == 0) return 16;
     if (strcmp(name, "rms_norm") == 0) return 8;
     if (strncmp(name, "embed_", 6) == 0) return 8;
-    return 4; /* add, silu_mul: n */
+    return 4;  
 }
 
-/* ================================================================== */
-/* Pipelines                                                          */
-/* ================================================================== */
+ 
+ 
+ 
 
 static void *gpu_make_pipeline(const char *kernel_name, vbs_op_kind_t kind,
                                vbs_model_type_t type, char *err, size_t err_size) {
@@ -1155,7 +1155,7 @@ static void *gpu_make_pipeline(const char *kernel_name, vbs_op_kind_t kind,
         if (err) snprintf(err, err_size, "no SPIR-V kernel '%s'", kernel_name);
         return NULL;
     }
-    /* Structural validation before the driver ever sees the module. */
+     
     if (vbs_kernel_validate(e->words, e->n_words, err, err_size) != 0) return NULL;
 
     vbs_gapi_shader_module_create_info_t smci;
@@ -1250,9 +1250,9 @@ static void *gpu_make_pipeline(const char *kernel_name, vbs_op_kind_t kind,
     return w;
 }
 
-/* The device must be initialized before any pipeline compiles.
- * Lazily initializes on first use; reports the failure reason
- * into err. Shared by all three compile-pipeline functions. */
+ 
+
+
 static bool gpu_ensure_ready(char *err, size_t err_size) {
     if (!g_gpu.ready && !gpu_init()) {
         if (err) snprintf(err, err_size, "Basalt unavailable: %s", g_gpu_last_error);
@@ -1301,15 +1301,15 @@ static void *gpu_compile_primitive_pipeline(vbs_device_t *dev, vbs_op_kind_t kin
     return gpu_make_pipeline(k, kind, VBS_MODEL_TYPE_F32, err, err_size);
 }
 
-/* NOTE: the ops table has no free_pipeline slot — pipelines are
- * process-lifetime objects in the engine, so GPU handles are
- * intentionally not destroyed (same as Flint/Onyx). */
+ 
 
-/* ================================================================== */
-/* Dispatch                                                           */
-/* ================================================================== */
 
-/* Run one dispatch synchronously. bufs[i] binds to binding i. */
+
+ 
+ 
+ 
+
+ 
 static bool gpu_run(vbs_gpu_pipeline_wrap_t *w, vbs_buffer_t **bufs,
                     const void *push, uint32_t push_size,
                     uint32_t gx, uint32_t gy, uint32_t gz) {
@@ -1359,7 +1359,7 @@ static bool gpu_run(vbs_gpu_pipeline_wrap_t *w, vbs_buffer_t **bufs,
     return true;
 }
 
-/* matvec push constants: cols, rows, col_off, row_off, accumulate, row_base */
+ 
 typedef struct {
     uint32_t cols, rows, col_off, row_off, accumulate, row_base;
 } gpu_matvec_push_t;
@@ -1376,19 +1376,19 @@ static bool gpu_dispatch_linear_tile(vbs_device_t *dev, void *pipeline,
     if (!w || !w->pipeline) return false;
     if (rows == 0) return true;
 
-    /* The matvec kernels index weights by (row_base + row) * stride, so
-     * the weight buffer must hold the FULL tile rows starting at row 0.
-     * The slice executor's convention (tile staging buffer) and the
-     * bridge's convention (priv IS the resident weight tensor) both
-     * arrive here with the weight data in `tile`/`priv` respectively;
-     * unify: weights = tile->host_ptr already staged (convention B) or
-     * priv (convention A, tile == NULL). */
+     
+
+
+
+
+
+
     vbs_buffer_t *weights = tile ? tile : priv;
     if (!weights || !x || !y) return false;
     (void)tile_bytes;
 
-    /* Chunk rows so no dispatch exceeds the driver minimum
-     * maxComputeWorkGroupCount[0] = 65535. */
+     
+
     uint32_t done = 0;
     while (done < rows) {
         uint32_t chunk = rows - done;
@@ -1402,11 +1402,11 @@ static bool gpu_dispatch_linear_tile(vbs_device_t *dev, void *pipeline,
     return true;
 }
 
-/* --- primitive arg helpers (bridge argument order) --- */
+ 
 
-/* Wrap a raw internal handle (from a vbs_arg_t's .value) in a temporary
- * vbs_buffer_t so gpu_run can read internal_handle. The wrapper is
- * stack-allocated by the caller. */
+ 
+
+
 static vbs_buffer_t gpu_wrap_buf(void *handle) {
     vbs_buffer_t b;
     memset(&b, 0, sizeof(b));
@@ -1420,15 +1420,15 @@ static bool gpu_dispatch_primitive(vbs_device_t *dev, void *pipeline,
     (void)dev;
     vbs_gpu_pipeline_wrap_t *w = (vbs_gpu_pipeline_wrap_t *)pipeline;
     if (!w || !w->pipeline) return false;
-    /* NOTE: grid_x / block_x are Flint-style launch hints from the bridge and
-     * are intentionally IGNORED: workgroup counts come from the
-     * problem size and each kernel's fixed local size. */
+     
+
+
     (void)grid_x;
     (void)block_x;
 
     switch (w->base.kind) {
     case VBS_OP_EMBEDDING: {
-        /* args: B w, S token, B out, S dim */
+         
         if (n_args < 4) return false;
         vbs_buffer_t wb = gpu_wrap_buf((void *)args[0].value);
         vbs_buffer_t ob = gpu_wrap_buf((void *)args[2].value);
@@ -1437,11 +1437,11 @@ static bool gpu_dispatch_primitive(vbs_device_t *dev, void *pipeline,
         if (dim == 0) return true;
         uint32_t pc[2] = { token, dim };
         vbs_buffer_t *bufs[2] = { &wb, &ob };
-        /* embed local_size 256 */
+         
         return gpu_run(w, bufs, pc, sizeof(pc), (dim + 255) / 256, 1, 1);
     }
     case VBS_OP_NORMALIZE: {
-        /* args: B in, B w, B out, S dim, S eps */
+         
         if (n_args < 5) return false;
         vbs_buffer_t ib = gpu_wrap_buf((void *)args[0].value);
         vbs_buffer_t wb = gpu_wrap_buf((void *)args[1].value);
@@ -1451,11 +1451,11 @@ static bool gpu_dispatch_primitive(vbs_device_t *dev, void *pipeline,
         if (dim == 0) return true;
         struct { uint32_t dim; float eps; } pc = { dim, eps };
         vbs_buffer_t *bufs[3] = { &ib, &wb, &ob };
-        /* rms_norm local_size 256; one invocation per element. */
+         
         return gpu_run(w, bufs, &pc, sizeof(pc), (dim + 255) / 256, 1, 1);
     }
     case VBS_OP_ROTARY: {
-        /* args: B x, S pos, S head_dim, S n_heads, S theta */
+         
         if (n_args < 5) return false;
         vbs_buffer_t xb = gpu_wrap_buf((void *)args[0].value);
         uint32_t pos = *(const uint32_t *)args[1].value;
@@ -1466,12 +1466,12 @@ static bool gpu_dispatch_primitive(vbs_device_t *dev, void *pipeline,
         struct { uint32_t pos, head_dim, n_heads; float theta; } pc =
             { pos, head_dim, n_heads, theta };
         vbs_buffer_t *bufs[1] = { &xb };
-        /* rope local_size 256, one invocation per element pair */
+         
         uint32_t n = head_dim * n_heads;
         return gpu_run(w, bufs, &pc, sizeof(pc), (n / 2 + 255) / 256, 1, 1);
     }
     case VBS_OP_CACHE: {
-        /* args: B k, B v, B kc, B vc, S pos, S layer, S max_ctx, S kv_dim */
+         
         if (n_args < 8) return false;
         vbs_buffer_t kb = gpu_wrap_buf((void *)args[0].value);
         vbs_buffer_t vb = gpu_wrap_buf((void *)args[1].value);
@@ -1482,18 +1482,18 @@ static bool gpu_dispatch_primitive(vbs_device_t *dev, void *pipeline,
         uint32_t max_ctx = *(const uint32_t *)args[6].value;
         uint32_t kv_dim = *(const uint32_t *)args[7].value;
         if (kv_dim == 0) return true;
-        if (kv_dim % 2 != 0) return false; /* kernel packs f16 pairs */
-        /* 32-bit index guard: (layer*max_ctx+pos)*kv_dim must fit u32. */
+        if (kv_dim % 2 != 0) return false;  
+         
         uint64_t idx = ((uint64_t)layer * max_ctx + pos) * kv_dim;
         if (idx + kv_dim > 0xFFFFFFFFull) return false;
         uint32_t pc[4] = { pos, layer, max_ctx, kv_dim };
         vbs_buffer_t *bufs[4] = { &kb, &vb, &kcb, &vcb };
-        /* one invocation per f16 pair, local_size 256 */
+         
         return gpu_run(w, bufs, pc, sizeof(pc), (kv_dim / 2 + 255) / 256, 1, 1);
     }
     case VBS_OP_ATTENTION: {
-        /* args: B q, B kc, B vc, B out, S seq_len, S layer, S max_ctx,
-         *       S n_q_heads, S n_kv_heads, S head_dim, S scale */
+         
+
         if (n_args < 11) return false;
         vbs_buffer_t qb = gpu_wrap_buf((void *)args[0].value);
         vbs_buffer_t kcb = gpu_wrap_buf((void *)args[1].value);
@@ -1501,26 +1501,26 @@ static bool gpu_dispatch_primitive(vbs_device_t *dev, void *pipeline,
         vbs_buffer_t ob = gpu_wrap_buf((void *)args[3].value);
         vbs_attn_shape_t sh = vbs_attention_shape(args);
         if (sh.nqh == 0 || sh.hd == 0) return true;
-        if (sh.hd > 512) return false; /* kernel's local acc array cap */
+        if (sh.hd > 512) return false;  
         if (sh.nkh == 0 || sh.nqh % sh.nkh != 0) return false;
-        /* 32-bit cache-index guard: layer*max_ctx*nkh*hd must fit u32. */
+         
         uint64_t off = (uint64_t)sh.layer * sh.max_ctx * sh.nkh * sh.hd;
         if (off + (uint64_t)sh.seq_len * sh.nkh * sh.hd > 0xFFFFFFFFull) return false;
-        /* Kernel push layout: seq_len, n_q_heads, n_kv_heads, head_dim,
-         * scale, cache_off — the layer slice is folded into cache_off
-         * (f16 elements), exactly as the Flint backend folds it into its
-         * cache pointers. */
+         
+
+
+
         struct {
             uint32_t seq_len, n_q_heads, n_kv_heads, head_dim;
             float scale;
             uint32_t cache_off;
         } pc = { sh.seq_len, sh.nqh, sh.nkh, sh.hd, sh.scale, (uint32_t)off };
         vbs_buffer_t *bufs[4] = { &qb, &kcb, &vcb, &ob };
-        /* local_size 1: one invocation per Q head */
+         
         return gpu_run(w, bufs, &pc, sizeof(pc), sh.nqh, 1, 1);
     }
     case VBS_OP_ACTIVATION: {
-        /* args: B gate, B up, B out, S n */
+         
         if (n_args < 4) return false;
         vbs_buffer_t gb = gpu_wrap_buf((void *)args[0].value);
         vbs_buffer_t ub = gpu_wrap_buf((void *)args[1].value);
@@ -1532,7 +1532,7 @@ static bool gpu_dispatch_primitive(vbs_device_t *dev, void *pipeline,
         return gpu_run(w, bufs, &pc, sizeof(pc), (n + 255) / 256, 1, 1);
     }
     case VBS_OP_ELEMENTWISE: {
-        /* args: B a, B b, B out, S n */
+         
         if (n_args < 4) return false;
         vbs_buffer_t ab = gpu_wrap_buf((void *)args[0].value);
         vbs_buffer_t bb = gpu_wrap_buf((void *)args[1].value);
@@ -1548,15 +1548,15 @@ static bool gpu_dispatch_primitive(vbs_device_t *dev, void *pipeline,
     }
 }
 
-/* ================================================================== */
-/* Emitter wiring (source-level kernels)                              */
-/* ================================================================== */
+ 
+ 
+ 
 
-/* Compile a source kernel through the in-repo emitter and validate
- * the result. See the header comment in vbs_gpu.h: the emitter
- * handles a straight-line subset of C and refuses the rest, so this
- * is a plumbing / test hook, NOT a dispatch path. Returns 0 on
- * success. */
+ 
+
+
+
+
 int vbs_gpu_compile_kernel_source(const char *source, size_t source_len,
                                   uint32_t *out_words, size_t *out_words_used,
                                   char *err, size_t err_size) {
@@ -1564,7 +1564,7 @@ int vbs_gpu_compile_kernel_source(const char *source, size_t source_len,
         if (err) snprintf(err, err_size, "null argument");
         return -1;
     }
-    /* *out_words_used is capacity in, words used out (emitter needs >= 64). */
+     
     if (vbs_compile_to_kernel(source, source_len, out_words, out_words_used,
                               err, err_size) != 0)
         return -1;
@@ -1573,9 +1573,9 @@ int vbs_gpu_compile_kernel_source(const char *source, size_t source_len,
     return 0;
 }
 
-/* ================================================================== */
-/* Ops table (registry symbol kept per sweep item 9)                  */
-/* ================================================================== */
+ 
+ 
+ 
 
 const vbs_backend_ops_t g_vbs_basalt_backend = {
     .init = gpu_init,

@@ -1,18 +1,18 @@
-/* vbs_specializer.c — JIT specializer: hashes a (graph, system,
- * plan) triple, emits a bespoke C forward module for one model,
- * compiles it to a shared library, and loads it.
- *
- * The emitted module is a sequenced forward pass: instead of
- * chaining every weight through two ping-pong buffers (which
- * cannot express attention), the forward pass is generated as
- * one token step with named buffers and the transformer block
- * structure written out per layer: norm -> Q/K/V -> rope -> KV
- * store -> attention -> output projection -> residual add ->
- * norm -> gate/up -> SiLU*up -> down -> residual add. Tensor
- * roles are read from model tensor names (blk.<L>.*); a weight
- * the sequencer cannot place stops the compile loudly, like the
- * graph compiler's refusal of unresolved matrices.
- */
+ 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 #include "vbs_specializer.h"
 #include "vbs_sha256.h"
 #include "vbs_port.h"
@@ -57,8 +57,8 @@ vbs_specialized_binary_t *vbs_specializer_load_cached(const char *hash, const ch
     return vbs_specializer_load(bin_path, hash);
 }
 
-/* Weight-type short names, used to pick the dispatch function
- * suffix in the emitted source (vbs_gpu_dispatch_vram_q8_0, ...). */
+ 
+
 static const struct {
     vbs_model_type_t type;
     const char *name;
@@ -87,9 +87,9 @@ static const char *type_name(vbs_model_type_t t) {
     return "unknown";
 }
 
-/* Only these weight types have a real vbs_gpu_dispatch_vram_*
- * implementation in the bridge. Anything else must refuse loudly
- * instead of silently running through the wrong kernel. */
+ 
+
+
 static const vbs_model_type_t k_dispatched_types[] = {
     VBS_MODEL_TYPE_F32, VBS_MODEL_TYPE_F16, VBS_MODEL_TYPE_Q4_0,
     VBS_MODEL_TYPE_Q4_1, VBS_MODEL_TYPE_Q6_K, VBS_MODEL_TYPE_Q8_0,
@@ -103,7 +103,7 @@ static bool type_has_dispatch(vbs_model_type_t t) {
     return false;
 }
 
-/* --- Sequencer: classify planned nodes into block roles --- */
+ 
 
 typedef enum {
     SEQ_EMBED, SEQ_ATTN_NORM, SEQ_Q, SEQ_K, SEQ_V, SEQ_ATTN_OUT,
@@ -111,10 +111,10 @@ typedef enum {
     SEQ_Q_NORM, SEQ_K_NORM
 } seq_role_t;
 
-/* Name fragments -> roles, in match order. The order matters:
- * "attn_q_norm" must be tried before "attn_q" (which would also
- * match it), "attn_output" before "attn_out", and "output_norm"
- * before "output". */
+ 
+
+
+
 static const struct {
     const char *fragment;
     seq_role_t role;
@@ -169,7 +169,7 @@ static bool seq_classify(const vbs_node_t *n, seq_role_t *role, int *layer) {
 #define VBS_MAX_LAYERS 512
 #endif
 
-/* Emit one linear dispatch line: vram_<type>(block, in, out, rows, cols). */
+ 
 static void emit_linear(FILE *f, const vbs_node_t *n, size_t slot,
                         const char *in, const char *out) {
     fprintf(f, "    vbs_gpu_dispatch_vram_%s(g_blocks[%zu].device_ptr, %s, %s, %llu, %llu);\n",
@@ -177,11 +177,11 @@ static void emit_linear(FILE *f, const vbs_node_t *n, size_t slot,
             (unsigned long long)n->weight->rows, (unsigned long long)n->weight->columns);
 }
 
-/* Emit the forward lines for one classified plan node. `has_q_norm`
- * / `has_k_norm` are the per-layer pre-scan results: RoPE must come
- * AFTER Q/K norm, not before, so when a layer has a norm the rope
- * is deferred to the norm step and the V step reads the normed
- * buffers instead. */
+ 
+
+
+
+
 static void emit_node(FILE *f, const vbs_node_t *n, size_t slot, seq_role_t role,
                       int layer, const int *has_q_norm, const int *has_k_norm,
                       uint64_t gate_rows) {
@@ -234,7 +234,7 @@ static void emit_node(FILE *f, const vbs_node_t *n, size_t slot, seq_role_t role
             break;
         case SEQ_FINAL_NORM:
         case SEQ_FINAL_LINEAR:
-            break; /* emitted at the tail below */
+            break;  
     }
 }
 
@@ -248,9 +248,9 @@ bool vbs_specializer_emit_source(
     (void)sys;
     (void)graph;
 
-    /* Classify every planned node up front; refuse what cannot be
-     * placed or has no real kernel, rather than emitting a wrong
-     * forward pass. */
+     
+
+
     seq_role_t *roles = (seq_role_t *)calloc(plan->n_plans, sizeof(seq_role_t));
     int *layers = (int *)calloc(plan->n_plans, sizeof(int));
     long embed_slot = -1, final_norm_slot = -1, final_linear_slot = -1;
@@ -283,7 +283,7 @@ bool vbs_specializer_emit_source(
         free(roles); free(layers);
         return false;
     }
-    if (final_linear_slot < 0) final_linear_slot = embed_slot; /* tied embeddings */
+    if (final_linear_slot < 0) final_linear_slot = embed_slot;  
     {
         const vbs_node_t *fn_ = plan->plans[final_linear_slot].node;
         if (!type_has_dispatch(fn_->weight->type)) {
@@ -372,19 +372,19 @@ bool vbs_specializer_emit_source(
         "    uint32_t pos = (uint32_t)g_current_pos;\n"
     );
 
-    /* HYDRA PROTOCOL: prune whole transformer layers, not single
-     * nodes. layers[i] is the blk.<L> layer number (-1 for
-     * embed/final, which are never pruned: deleting embed or the
-     * output projection would delete the forward pass itself). A
-     * layer is pruned only when its energy was explicitly set
-     * below threshold; reset sets all energies to 1.0, so a plain
-     * recompile prunes nothing. Skipping a whole blk layer leaves
-     * the residual stream untouched, which is the coherent
-     * pruning semantics; skipping one Q/K/V/down node alone would
-     * not be. */
+     
+
+
+
+
+
+
+
+
+
     extern float g_vbs_layer_energy[VBS_MAX_LAYERS];
-    /* Pre-scan which layers have q_norm/k_norm, so RoPE can be
-     * deferred to the norm step. */
+     
+
     int has_q_norm[VBS_MAX_LAYERS];
     int has_k_norm[VBS_MAX_LAYERS];
     for (int li = 0; li < VBS_MAX_LAYERS; li++) {
@@ -446,15 +446,15 @@ bool vbs_specializer_emit_source(
 }
 
 #if defined(_WIN32)
-/* Import library for the running exe: <dir>/foo.exe ->
- * <dir>/libfoo.dll.a. The exe is built with
- * -Wl,--export-all-symbols -Wl,--out-implib (see the Makefile
- * `mingw` target), so the .dll.a sits next to it. Linking the
- * DLL against the import library -- not the exe itself -- is
- * what works: ld refuses to link a DLL against an exe's CRT
- * startup objects. Returns 0 and fills out on success, -1 if
- * the path cannot be derived or the file is absent (caller
- * then compiles without it and the load will fail cleanly). */
+ 
+
+
+
+
+
+
+
+
 static int exe_import_lib_path(char *out, size_t cap) {
     char exe[1024];
     if (vbs_exe_path(exe, sizeof exe) != 0) return -1;
@@ -479,11 +479,11 @@ bool vbs_specializer_compile(const char *src_path, const char *bin_path, const v
     char cmd[2048];
     double t0 = vbs_now_sec();
 #if defined(_WIN32)
-    /* Windows: MinGW gcc (or a MinGW-targeting clang) builds a
-     * DLL, linked against the exe's import library so the bridge
-     * symbols the generated code calls
-     * (vbs_bridge_get_block_dptr, ...) resolve at load time. No
-     * MinGW compiler on PATH means no specialization. */
+     
+
+
+
+
     const char *compiler = NULL;
     char implib[1200];
     if (system("where gcc >nul 2>&1") == 0) compiler = "gcc";
@@ -492,12 +492,12 @@ bool vbs_specializer_compile(const char *src_path, const char *bin_path, const v
         *out_sec = vbs_now_sec() - t0;
         return false;
     }
-    /* NOTE: the compiler token is deliberately UNQUOTED. system()
-     * runs `cmd /c <string>`, and cmd.exe strips a leading quote
-     * plus the last quote on the line when the string starts with
-     * one -- `"gcc" -O3 ...` becomes the bogus command `gcc" -O3
-     * ...`. Bare `gcc`/`clang` (from PATH, never containing
-     * spaces) is safe; the paths stay quoted. */
+     
+
+
+
+
+
     if (exe_import_lib_path(implib, sizeof implib) == 0)
         snprintf(cmd, sizeof(cmd), "%s -O3 -shared -o \"%s\" \"%s\" \"%s\" 2>&1", compiler, bin_path, src_path, implib);
     else

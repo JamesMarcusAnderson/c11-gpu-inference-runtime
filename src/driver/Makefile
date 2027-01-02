@@ -1,16 +1,16 @@
-# Verum native GPU driver stack — standalone build.
-#
-# Builds the framework + Turing driver + RDNA 2 driver + Alchemist driver +
-# engine backend wiring into libvbsdrv.a and runs the unit tests. This Makefile is
-# standalone: the top-level Verum Makefile/CMakeLists integration is
-# a separate step (exact diffs in the driver report).
-#
-#   make        build the library and all tests
-#   make test   build and run all tests (must print ALL PASS each)
-#   make clean  remove build outputs
-#
-# Pure C11, -Wall -Wextra -Werror: zero warnings is the bar.
-# No GPU is needed: every test passes on a machine with no /dev/dri.
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 CC ?= cc
 AR ?= ar

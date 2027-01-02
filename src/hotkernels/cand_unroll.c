@@ -1,18 +1,18 @@
-/* cand_unroll.c — row-unrolled candidate (ABI v1).
- * Processes 4 rows per outer iteration so the Q8 activation vector
- * (xq) and its scales are loaded once per 4 rows instead of once
- * per row. Each row keeps its own integer dot accumulator, and the
- * float accumulation order per row is unchanged (one add per
- * block, in order), so results are bit-identical to the reference.
- * F32/F16 fall back to the reference implementations.
- */
+ 
+
+
+
+
+
+
+
 #include "vbs_hotpath.h"
 #include "vbs_hot_ref_impl.h"
 
-/* Compute four rows' dots for one block: wq[k] is row k's
- * packed weights, xq_b is the block's 32 activations. `bias` is
- * subtracted from every nibble (Q4_0: 8, Q4_1: 0); the Q8 dot
- * ignores it. */
+ 
+
+
+
 typedef void (*unroll_dots_fn)(const void *wq[4], const int8_t *xq_b,
                                int dot[4], int bias);
 
@@ -39,10 +39,10 @@ static void unroll_dots_q4(const void *wq_in[4], const int8_t *xq_b,
     }
 }
 
-/* What differs between the three quantized types: block size,
- * weight offset within the block, the 4-row dot function and its
- * nibble bias, the scalar dot for the tail rows, and whether a
- * per-block minimum term exists. */
+ 
+
+
+
 typedef struct {
     size_t block_bytes;
     size_t wq_off;
@@ -59,8 +59,8 @@ static const unroll_kind_t k_unroll_q4_0 =
 static const unroll_kind_t k_unroll_q4_1 =
     { 20, 4, unroll_dots_q4, 0, vbs_hot_dot_q4_1_blk, true };
 
-/* Four rows' dots for one scalar block: the packed weights sit
- * `wq_off` bytes into each block. */
+ 
+
 static void unroll_dots4(const void *ctx, const uint8_t *blk[4],
                          const int8_t *xq_b, int dot[4]) {
     const unroll_kind_t *kind = ctx;
@@ -69,14 +69,14 @@ static void unroll_dots4(const void *ctx, const uint8_t *blk[4],
     kind->dots(wq, xq_b, dot, kind->bias);
 }
 
-/* One row-unrolled quantized matvec: 4 rows per iteration through
- * the shared skeleton, so the activation vector and its scales
- * load once per 4 rows; the leftover rows run through the shared
- * reference skeleton. `qsum` may be NULL when the kind has no
- * minimum term. Each row keeps its own integer dot accumulator,
- * and the float accumulation order per row is unchanged (one add
- * per block, in order), so results are bit-identical to the
- * reference. */
+ 
+
+
+
+
+
+
+
 static void unroll_matvec_quant(const uint8_t *w, size_t rows, size_t cols,
                                 const int8_t *xq, const float *qd,
                                 const float *qsum, float *y,

@@ -1,6 +1,6 @@
-/* vbs_profiler.c — system and model profiling: CPU/RAM/GPU/
- * storage detection, measured copy bandwidth, tensor hot/warm/
- * cold classification, and the strict model-shape refusal. */
+ 
+
+
 #include "vbs_profiler.h"
 #include "vbs_backend.h"
 #include "vbs_port.h"
@@ -9,7 +9,7 @@
 #include <string.h>
 
 #if defined(__APPLE__)
-/* sysctl.h comes from vbs_port.h on Apple platforms. */
+ 
 #include <mach/mach.h>
 #include <mach/vm_statistics.h>
 #include <mach/mach_types.h>
@@ -88,11 +88,11 @@ static void detect_cpu(vbs_cpu_profile_t *c) {
 #endif
 }
 
-/* Measured host<->device copy bandwidth (James): times real
- * transfers of a 32 MiB buffer through the backend instead of
- * trusting a table constant. This is the copy path bandwidth; no
- * device-local kernel benchmark exists in the ops table yet, so
- * both bandwidth fields take this measured value. */
+ 
+
+
+
+
 static double measure_device_bandwidth_gbps(vbs_device_t *dev, const vbs_backend_ops_t *backend) {
     size_t test_bytes = 32 * 1024 * 1024;
     void *host_src = malloc(test_bytes);
@@ -136,10 +136,10 @@ static double benchmark_memcpy_bandwidth(size_t bytes) {
     return (elapsed > 0.0) ? (gb / elapsed) : 0.0;
 }
 
-/* Per-backend GPU profile constants. The probe order is
- * Basalt, Flint, Onyx, Slate. Note the Slate quirk: its block never
- * set max_alloc_bytes, so it stays 0 -- preserved here via
- * report_max_alloc. */
+ 
+
+
+
 typedef struct {
     const vbs_backend_ops_t *ops;
     vbs_backend_type_t type;
@@ -177,8 +177,8 @@ static void detect_gpus(vbs_system_profile_t *sys) {
             double bw = measure_device_bandwidth_gbps(d, desc->ops);
             g->mem_bandwidth_gbps = bw;
             g->pcie_bandwidth_gbps = bw;
-            /* Basalt-path (API 1.0) properties expose no compute-unit count; the shader
-             * workgroup size (32) is the scheduling unit. */
+             
+
             g->sm_count = desc->sm_count;
             g->warp_size = desc->warp_size;
             g->supports_tensor_cores = desc->tensor_cores;
@@ -324,10 +324,10 @@ vbs_model_profile_t *vbs_profiler_scan_model(const vbs_model_t *model) {
     if (vbs_model_get_float32_metadata(model, "llama.rope.freq_base", &fv)) mp->rope_theta = fv;
     if (vbs_model_get_float32_metadata(model, "llama.attention.layer_norm_rms_epsilon", &fv)) mp->rms_eps = fv;
 
-    /* Strict refusal: no invented model shapes. If the essential
-     * dimensions cannot be proven from the model metadata and
-     * tensor shapes, fail here instead of letting downstream code
-     * guess (James, deliberate refusal). */
+     
+
+
+
     if (mp->n_layers == 0 || mp->n_heads == 0 || mp->n_kv_heads == 0 ||
         mp->embedding_dim == 0 || mp->vocab_size == 0 || mp->head_dim == 0 ||
         mp->context_length == 0) {

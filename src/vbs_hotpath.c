@@ -1,12 +1,12 @@
-/* vbs_hotpath.c — hot-kernel table, dlopen loader, swap/rollback, counters.
- *
- * The current table is swapped only between tokens (the CPU
- * inference path is single-threaded, so no call can be in flight
- * across a swap). The previous generation is kept so a live
- * regression can roll back to it. dlclose of the older generation
- * happens only when a newer one is loaded, never while it could
- * still be referenced.
- */
+ 
+
+
+
+
+
+
+
+
 
 #include "vbs_hotpath.h"
 #include "hotkernels/vbs_hot_ref_impl.h"
@@ -21,8 +21,8 @@
 
 VBS_HOT_REF_TABLE(g_vbs_hot_builtin, "builtin-ref");
 
-/* Current and previous generations. A NULL handle means the builtin
- * table; a NULL previous table means no rollback is available. */
+ 
+
 static const vbs_hot_kernels_t *g_current = &g_vbs_hot_builtin;
 static void *g_current_handle = NULL;
 static char g_current_path[1024] = "";
@@ -33,9 +33,9 @@ static char g_prev_path[1024] = "";
 
 static vbs_hot_counter_t g_counters[VBS_HOT_NTYPES];
 
-/* Atomic table swap. GCC/Clang use __atomic_*; MSVC has no __atomic
- * builtins, so plain load/store there — the CPU inference path is
- * single-threaded, so no call can be in flight across a swap. */
+ 
+
+
 static const vbs_hot_kernels_t *load_current_table(void) {
 #if defined(_MSC_VER)
     return g_current;
@@ -130,9 +130,9 @@ bool vbs_hot_load(const char *path, char *err, size_t cap) {
         vbs_dlclose(h);
         return false;
     }
-    /* Validation passed: retire the generation before previous,
-     * shift the current generation into the rollback slot, then
-     * swap in the new one. */
+     
+
+
     if (g_prev_handle) vbs_dlclose(g_prev_handle);
     g_prev = g_current;
     g_prev_handle = g_current_handle;
@@ -148,8 +148,8 @@ bool vbs_hot_rollback(char *err, size_t cap) {
         snprintf(err, cap, "hotpath: no previous module to roll back to");
         return false;
     }
-    /* Swap current <-> previous; the bad module stays loaded
-     * (harmless, unreachable) until the next load retires it. */
+     
+
     const vbs_hot_kernels_t *bad = g_current;
     void *bad_handle = g_current_handle;
     char bad_path[1024];
@@ -163,8 +163,8 @@ bool vbs_hot_rollback(char *err, size_t cap) {
     return true;
 }
 
-/* Dispatch wrappers: timed and counted so the loop's hotspot
- * analysis has real feedback from the live session. */
+ 
+
 
 #define VBS_HOT_DISPATCH(idx, fn, ...) do {                                     \
         double t0 = clock_ns();                                                 \
@@ -200,9 +200,9 @@ void vbs_hot_matvec_f16(const uint16_t *w, size_t rows, size_t cols,
     VBS_HOT_DISPATCH(4, matvec_f16, w, rows, cols, x, y);
 }
 
-/* CPUID leaf 7 subleaf 0 EBX, or 0 when the OS has not enabled AVX
- * state saving (OSXSAVE + AVX bits in leaf 1 ECX) or the CPUID
- * calls fail. Both SIMD probes share this gate. */
+ 
+
+
 static unsigned int cpuid_leaf7_ebx(void) {
 #if defined(__x86_64__) || defined(__i386__)
     unsigned int eax, ebx, ecx, edx;

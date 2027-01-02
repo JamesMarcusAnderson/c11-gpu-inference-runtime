@@ -1,6 +1,6 @@
-// embed_f32.comp — copy one row of an f32 embedding table:
-// out[i] = w[token * dim + i].
-// Bindings: 0=w (f32), 1=out (f32). Push: token, dim.
+ 
+ 
+ 
 #version 450
 layout(local_size_x = 256) in;
 layout(set = 0, binding = 0) readonly buffer W { float w[]; };

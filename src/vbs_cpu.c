@@ -1,10 +1,10 @@
-/* vbs_cpu.c — scalar, non-JIT CPU reference inference.
- *
- * This CPU path intentionally implements one clearly checked
- * architecture, rather than guessing how arbitrary model files
- * should execute. It owns no model files and never changes the
- * mapped weights.
- */
+ 
+
+
+
+
+
+
 #include "vbs_cpu.h"
 #include "vbs_model.h"
 #include "vbs_dequant.h"
@@ -25,13 +25,13 @@ typedef struct {
 struct vbs_cpu_model {
     vbs_model_t *model;
     const vbs_tensor_t *embed, *out_norm, *out;
-    /* Shadow copies of weight tensors whose stored type the scalar
-     * kernels cannot read directly (K-quants, Q5_0/1, Q8_1, BF16):
-     * dequantized to Q8_0 once at load, so any dequantizable model
-     * runs. shadow[i] is the converted tensor descriptor,
-     * shadow_src[i] the original model tensor it came from (for
-     * dedup when output is tied to the embedding), shadow_data[i]
-     * the converted bytes. */
+     
+
+
+
+
+
+
     vbs_tensor_t *shadow;
     const vbs_tensor_t **shadow_src;
     void **shadow_data;
@@ -59,15 +59,15 @@ static uint16_t read_u16(const uint8_t *p) {
     return v;
 }
 
-/* Weight types the scalar kernels read directly. */
+ 
 static bool supported_weight(vbs_model_type_t type) {
     return type == VBS_MODEL_TYPE_F32 || type == VBS_MODEL_TYPE_F16 ||
            type == VBS_MODEL_TYPE_Q4_0 || type == VBS_MODEL_TYPE_Q4_1 ||
            type == VBS_MODEL_TYPE_Q8_0;
 }
 
-/* Base address of a tensor's bytes: the converted buffer for shadow
- * tensors, the mmap'd file for native ones. */
+ 
+
 static const uint8_t *tensor_base(const vbs_cpu_model_t *m, const vbs_tensor_t *t) {
     if (m->shadow && t >= m->shadow && t < m->shadow + m->n_shadow) {
         return (const uint8_t *)m->shadow_data[t - m->shadow];
@@ -79,17 +79,17 @@ static const uint8_t *row_data(const vbs_cpu_model_t *m, const vbs_tensor_t *t, 
     return tensor_base(m, t) + row * t->packed_row_bytes;
 }
 
-/* Decode one Q4 byte into its two values: elements i (low nibble)
- * and i+16 (high nibble). Q4_0 centers at 8, Q4_1 at 0. */
+ 
+
 static void q4_pair(const uint8_t *vals, size_t i, bool q41, float *lo, float *hi) {
     float bias = q41 ? 0.0f : 8.0f;
     *lo = (float)(vals[i] & 15u) - bias;
     *hi = (float)(vals[i] >> 4) - bias;
 }
 
-/* One Q4 block's header: scale, Q4_1 minimum (0 for Q4_0), and
- * the packed nibble bytes. Both the dot and the expand paths
- * read the same header. */
+ 
+
+
 typedef struct {
     float d;
     float minval;
@@ -104,9 +104,9 @@ static q4_block_t q4_block(const uint8_t *q, bool q41) {
     return blk;
 }
 
-/* Cursor over the Q4 blocks of one row: hides the Q4_0/Q4_1 stride
- * difference (18 vs 20 bytes) and the block count, so the two row
- * readers share one block walk. */
+ 
+
+
 typedef struct {
     const uint8_t *p;
     size_t stride;
@@ -164,12 +164,12 @@ static float dot_row(const vbs_cpu_model_t *m, const vbs_tensor_t *t, size_t row
     return sum;
 }
 
-/* Quantize each activation block once to Q8. This introduces
- * small rounding error but avoids a costly per-element float
- * dequantization for every row and matches the quantized dot
- * semantics. Factored out of matrix() so the fused FFN kernel can
- * quantize once and reuse the result for both the gate and up
- * projections. */
+ 
+
+
+
+
+
 static void quantize_q8(vbs_cpu_model_t *m, const float *x, size_t cols) {
     size_t nblocks = cols / 32;
     for (size_t b = 0; b < nblocks; b++) {
@@ -187,8 +187,8 @@ static void quantize_q8(vbs_cpu_model_t *m, const float *x, size_t cols) {
             m->q8_input[b * 32 + i] = (int8_t)q;
             sum += q;
         }
-        /* Scales pass through f16, matching the weight-side scale
-         * precision exactly. */
+         
+
         m->q8_d[b] = vbs_f16_to_f32(vbs_f32_to_f16(d));
         m->q8_sum[b] = vbs_f16_to_f32(vbs_f32_to_f16((float)sum * d));
     }
@@ -201,10 +201,10 @@ static void matrix(vbs_cpu_model_t *m, const vbs_tensor_t *t, const float *x, fl
             return;
         }
     }
-    /* The hot path runs through the versioned kernel table
-     * (vbs_hotpath.h): builtin reference kernels by default,
-     * swappable between tokens by the recursive loop. Semantics
-     * are identical to the old inline loops. */
+     
+
+
+
     const uint8_t *w0 = row_data(m, t, 0);
     size_t rows = (size_t)t->rows, cols = (size_t)t->columns;
     switch (t->type) {
@@ -227,7 +227,7 @@ static void matrix(vbs_cpu_model_t *m, const vbs_tensor_t *t, const float *x, fl
             vbs_hot_matvec_q4_1(w0, rows, cols, m->q8_input, m->q8_d, m->q8_sum, y);
             return;
         default:
-            break; /* unreachable: vbs_cpu_open rejects other types */
+            break;  
     }
     for (size_t r = 0; r < rows; r++) y[r] = dot_row(m, t, r, x);
 }
@@ -273,10 +273,10 @@ static void rms_norm(vbs_cpu_model_t *m, const vbs_tensor_t *weight, const float
     }
 }
 
-/* RoPE uses vbs_host_rope() from vbs_host_math.h (the single
- * canonical copy, shared with the CPU/Slate backends). head_dim is
- * always even in a real model, so its i+1 < head_dim bound
- * behaves identically. */
+ 
+
+
+
 
 static bool check_tensor(const vbs_tensor_t *t, size_t rows, size_t cols, bool is_norm,
                          const char *name, char *err, size_t cap) {
@@ -298,27 +298,27 @@ static bool check_tensor(const vbs_tensor_t *t, size_t rows, size_t cols, bool i
     return true;
 }
 
-/* If t's stored type has no scalar kernel, dequantize it once to
- * Q8_0 and record a shadow tensor describing the converted copy;
- * otherwise do nothing. Returns false only on
- * allocation/conversion failure. A tensor already converted (tied
- * output/embedding) reuses its shadow.
- *
- * Target choice, measured on SmolLM-135M Q4_K_M (2026-11-17):
- * Q8_0 decodes at 11.7 tok/s vs 1.2 tok/s for an F16 target,
- * because the F16 scalar dot converts every element per use
- * while Q8_0 runs the integer dot; Q8_0 also halves the shadow
- * memory. Accuracy cost vs an exact float64 reference: mean
- * |logit| error 0.52 (Q8_0) vs 0.11 (F16) — the same order as
- * the reference implementation's own 0.28 on this file — with
- * identical argmax, identical top-10 set, and identical
- * generated text on the test prompt. F16 stays available by
- * changing the target constant below if a future
- * accuracy-sensitive use wants it.
- *
- * NOTE: this may realloc the shadow arrays, so callers must NOT
- * hold pointers into them across calls; repoint fields
- * afterwards with shadow_for(), once all conversions are done. */
+ 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 static bool maybe_convert(vbs_cpu_model_t *m, const vbs_tensor_t *t,
                           char *err, size_t cap) {
     if (!t || supported_weight(t->type)) return true;
@@ -361,15 +361,15 @@ static bool maybe_convert(vbs_cpu_model_t *m, const vbs_tensor_t *t,
     m->shadow[i].type = out_type;
     m->shadow[i].packed_row_bytes = row_bytes;
     m->shadow[i].byte_length = total_bytes;
-    m->shadow[i].data_offset = 0; /* unused for shadows; tensor_base routes by pointer */
+    m->shadow[i].data_offset = 0;  
     m->shadow_src[i] = t;
     m->shadow_data[i] = buf;
     return true;
 }
 
-/* After all conversions, resolve a tensor to its shadow (if it
- * has one) or itself. Only call once the shadow array will not
- * grow again. */
+ 
+
+
 static const vbs_tensor_t *shadow_for(const vbs_cpu_model_t *m, const vbs_tensor_t *t) {
     if (!t || supported_weight(t->type)) return t;
     for (size_t i = 0; i < m->n_shadow; i++) {
@@ -406,7 +406,7 @@ static bool alloc_floats(float **ptr, size_t count) {
     return *ptr != NULL;
 }
 
-/* Model metadata keys the CPU path understands. */
+ 
 static const char *k_model_keys[] = {
     "llama.block_count", "llama.context_length", "llama.embedding_length",
     "llama.feed_forward_length", "llama.attention.head_count",
@@ -416,9 +416,9 @@ static const char *k_model_keys[] = {
     "llama.rope.scaling.type"
 };
 
-/* Validate every metadata entry: no duplicates, every llama.*
- * key known, every key's value type as expected. Metadata types:
- * 0 = uint8, 4 = uint32, 6 = float32, 8 = string, 12 = float64. */
+ 
+
+
 static bool validate_metadata(const vbs_model_t *g, char *err, size_t cap) {
     for (size_t i = 0; i < g->n_metadata; i++) {
         const char *key = g->metadata[i].key;
@@ -512,7 +512,7 @@ static bool load_tensors(vbs_cpu_model_t *m, char *err, size_t cap) {
     if (!check_tensor(m->out_norm, 1, m->emb, true, "output_norm.weight", err, cap))
         return false;
     m->out = vbs_model_get_tensor(m->model, "output.weight");
-    if (!m->out) m->out = m->embed; /* tied embeddings */
+    if (!m->out) m->out = m->embed;  
     if (!check_tensor(m->out, m->vocab, m->emb, false, "output.weight", err, cap))
         return false;
     m->layers = (cpu_layer_t *)calloc(m->n_layers, sizeof(*m->layers));
@@ -554,10 +554,10 @@ static bool load_tensors(vbs_cpu_model_t *m, char *err, size_t cap) {
     return true;
 }
 
-/* Convert weights the scalar kernels cannot read (K-quants,
- * Q5_0/1, Q8_1, BF16) to Q8_0 shadows. Phase 1 builds every
- * shadow; phase 2 repoints the fields, once the shadow array can
- * no longer move. */
+ 
+
+
+
 static bool convert_weights(vbs_cpu_model_t *m, char *err, size_t cap) {
     if (!maybe_convert(m, m->embed, err, cap) || !maybe_convert(m, m->out, err, cap))
         return false;
@@ -694,9 +694,9 @@ bool vbs_cpu_step(vbs_cpu_model_t *m, uint32_t token, char *err, size_t cap) {
     return vbs_cpu_step_ex(m, token, true, err, cap);
 }
 
-/* One attention head: score every cached position against the
- * query, softmax over them, and mix the values. Returns false
- * when the softmax denominator is invalid. */
+ 
+
+
 static bool attend_head(vbs_cpu_model_t *m, size_t layer, size_t head,
                         size_t pos, char *err, size_t cap) {
     size_t groups = m->n_heads / m->n_kv_heads;
@@ -754,10 +754,10 @@ bool vbs_cpu_step_ex(vbs_cpu_model_t *m, uint32_t token, bool compute_logits, ch
         matrix(m, l->ao, m->att, m->tmp);
         for (size_t i = 0; i < m->emb; i++) m->x[i] += m->tmp[i];
         rms_norm(m, l->fn, m->x, m->norm);
-        /* Fused FFN: when a verified model-specialized kernel is
-         * loaded for this model's dims and quant type, gate+up+
-         * SiLU run as one pass over the shared Q8 activations.
-         * Otherwise the reference path. */
+         
+
+
+
         vbs_fused_ffn_fn fused = (l->gate->type == l->up->type)
             ? vbs_fuse_lookup(l->gate->type, m->emb, m->ffn) : NULL;
         if (fused) {

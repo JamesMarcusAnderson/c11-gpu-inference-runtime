@@ -1,8 +1,8 @@
-// embed_q8_0.comp — copy one row of a Q8_0 embedding table,
-// unpacked to f32 on the fly. Block (34 bytes): half scale,
-// 32 signed bytes.
-// Bindings: 0=w (u32 words over packed bytes), 1=out (f32).
-// Push: token, dim.
+ 
+ 
+ 
+ 
+ 
 #version 450
 #extension GL_GOOGLE_include_directive : enable
 layout(local_size_x = 256) in;

@@ -1,14 +1,14 @@
-// kv_cache_store.comp — store f32 K/V into the f16 KV caches at
-// (layer, pos). Element index: (layer * max_ctx + pos) * kv_dim + i,
-// stored as half floats.
-//
-// One invocation per f16 PAIR: it packs two halves into one 32-bit
-// word, so no 16-bit storage feature is needed and no two
-// invocations ever write the same word. Requires an even kv_dim
-// (true for every real model: head_dim is even); the backend refuses
-// odd kv_dim at dispatch. Bindings: 0=k (f32), 1=v (f32),
-// 2=kc (u32 packed f16), 3=vc (u32 packed f16).
-// Push: pos, layer, max_ctx, kv_dim.
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
 #version 450
 layout(local_size_x = 256) in;
 layout(set = 0, binding = 0) readonly buffer K { float k[]; };

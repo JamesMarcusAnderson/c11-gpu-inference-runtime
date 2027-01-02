@@ -1,26 +1,26 @@
-/*
- * Verum baremetal — Phase 1
- * Bare-metal CPU LLM inference. No OS.
- *
- * Build target: x86_64-elf (no stdlib, no libc)
- * Toolchain:    clang --target=x86_64-unknown-none-elf
- *               or    x86_64-elf-gcc
- *
- * Entry: UEFI calls efi_main() from a PE32+ binary.
- * After ExitBootServices() the entire OS is this file.
- *
- * Phase 1 goal: load a model file from a UEFI Simple File System
- *               partition, run CPU inference, print tokens to
- *               the UEFI serial console, never return.
- */
+ 
 
-#include <stddef.h> /* NULL, freestanding-safe */
 
-/* ------------------------------------------------------------------ */
-/* UEFI types — defined here from the UEFI spec; no efi.h needed.     */
-/* These layouts are the firmware ABI: field order and sizes are      */
-/* dictated by the specification, not by this implementation.         */
-/* ------------------------------------------------------------------ */
+
+
+
+
+
+
+
+
+
+
+
+
+
+#include <stddef.h>  
+
+ 
+ 
+ 
+ 
+ 
 
 typedef unsigned char      UINT8;
 typedef unsigned short     UINT16;
@@ -50,7 +50,7 @@ typedef struct {
     UINT32 Reserved;
 } EFI_TABLE_HEADER;
 
-/* Simple Text Output protocol (UEFI spec layout). */
+ 
 typedef struct _EFI_SIMPLE_TEXT_OUTPUT_PROTOCOL {
     void *Reset;
     EFI_STATUS (*OutputString)(struct _EFI_SIMPLE_TEXT_OUTPUT_PROTOCOL *,
@@ -65,7 +65,7 @@ typedef struct _EFI_SIMPLE_TEXT_OUTPUT_PROTOCOL {
     void *Mode;
 } EFI_SIMPLE_TEXT_OUTPUT_PROTOCOL;
 
-/* Memory types (UEFI spec order). */
+ 
 typedef enum {
     EfiReservedMemoryType,
     EfiLoaderCode,
@@ -92,7 +92,7 @@ typedef struct {
     UINT64 Attribute;
 } EFI_MEMORY_DESCRIPTOR;
 
-/* Boot Services function-pointer types (subset we use). */
+ 
 typedef EFI_STATUS (*EFI_ALLOCATE_PAGES)(UINT32, UINT32, UINTN, UINT64 *);
 typedef EFI_STATUS (*EFI_FREE_PAGES)(UINT64, UINTN);
 typedef EFI_STATUS (*EFI_GET_MEMORY_MAP)(UINTN *, EFI_MEMORY_DESCRIPTOR *,
@@ -104,7 +104,7 @@ typedef EFI_STATUS (*EFI_LOCATE_HANDLE_BUFFER)(UINT32, void *, void *,
                                                 UINTN *, EFI_HANDLE **);
 typedef void       (*EFI_STALL)(UINTN);
 
-/* Boot Services table (UEFI spec layout; unused slots stay void*). */
+ 
 typedef struct {
     EFI_TABLE_HEADER        Hdr;
     void                   *RaiseTPL;
@@ -154,7 +154,7 @@ typedef struct {
     void                       *ConfigurationTable;
 } EFI_SYSTEM_TABLE;
 
-/* Simple File System file protocol (UEFI spec layout). */
+ 
 typedef struct _EFI_FILE_PROTOCOL {
     UINT64 Revision;
     EFI_STATUS (*Open)(struct _EFI_FILE_PROTOCOL *, struct _EFI_FILE_PROTOCOL **,
@@ -175,39 +175,39 @@ typedef struct {
     EFI_STATUS (*OpenVolume)(void *, EFI_FILE_PROTOCOL **);
 } EFI_SIMPLE_FILE_SYSTEM_PROTOCOL;
 
-/* Simple File System protocol GUID (UEFI spec value). */
+ 
 static UINT8 g_sfsp_guid[16] = {
     0x64, 0x21, 0x68, 0x96, 0x52, 0x6c, 0xd3, 0x11,
     0xaa, 0x95, 0x00, 0x80, 0xc7, 0x3c, 0x88, 0x81
 };
 
-/* ------------------------------------------------------------------ */
-/* Global UEFI pointers (valid before ExitBootServices)               */
-/* ------------------------------------------------------------------ */
+ 
+ 
+ 
 
 static EFI_SYSTEM_TABLE  *g_st  = NULL;
 static EFI_BOOT_SERVICES *g_bs  = NULL;
 static EFI_HANDLE         g_img = NULL;
 
-/* ------------------------------------------------------------------ */
-/* Minimal console output (no printf — encode manually)               */
-/*                                                                    */
-/* puts_ascii / put_hex64 / put_newline are non-static on purpose:    */
-/* phase 2 (gpu.c) links against them for its own diagnostics.        */
-/* (Rewrite fix: they were static before, which left gpu.c's extern   */
-/* declarations dangling at link time.)                               */
-/* ------------------------------------------------------------------ */
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
 
 static void puts16(const CHAR16 *s) {
     if (!g_st || !g_st->ConOut) return;
     g_st->ConOut->OutputString(g_st->ConOut, (CHAR16 *)s);
 }
 
-/* k_strlen lives with the other freestanding helpers below; the
- * console needs it here. */
+ 
+
 static UINTN k_strlen(const char *s);
 
-/* Convert an ASCII string to UCS-2 on the stack and print it. */
+ 
 void puts_ascii(const char *s) {
     CHAR16 buf[256];
     UINTN n = k_strlen(s);
@@ -217,9 +217,9 @@ void puts_ascii(const char *s) {
     puts16(buf);
 }
 
-/* Print a uint64 in hex, all 16 digits. (Rewrite fix: the old
- * version wrote only 14 digits and left one byte of the buffer
- * uninitialized.) */
+ 
+
+
 void put_hex64(UINT64 v) {
     static const char digits[] = "0123456789ABCDEF";
     char s[19];
@@ -237,13 +237,13 @@ void put_newline(void) {
     puts16((CHAR16[]){'\r', '\n', 0});
 }
 
-/* ------------------------------------------------------------------ */
-/* Model file magic / header (GGUF format)                            */
-/* ------------------------------------------------------------------ */
+ 
+ 
+ 
 
-#define MODEL_MAGIC 0x46554747UL /* 'GGUF' — the format's own magic
-                                    bytes; the value must stay to
-                                    recognize model files. */
+#define MODEL_MAGIC 0x46554747UL  
+
+
 
 typedef struct __attribute__((packed)) {
     UINT32 magic;
@@ -252,23 +252,23 @@ typedef struct __attribute__((packed)) {
     UINT64 metadata_kv_count;
 } model_header_t;
 
-/* ------------------------------------------------------------------ */
-/* Minimal bump allocator — uses EFI-allocated pages before EBS       */
-/* After EBS: uses a static arena                                      */
-/* ------------------------------------------------------------------ */
+ 
+ 
+ 
+ 
 
-static UINT8 g_arena[32 * 1024 * 1024]; /* 32 MB static arena */
+static UINT8 g_arena[32 * 1024 * 1024];  
 static UINTN g_arena_pos = 0;
 
 static void *arena_alloc(UINTN sz) {
-    sz = (sz + 15) & ~15ULL; /* 16-byte align */
+    sz = (sz + 15) & ~15ULL;  
     if (g_arena_pos + sz > sizeof(g_arena)) return NULL;
     void *p = g_arena + g_arena_pos;
     g_arena_pos += sz;
     return p;
 }
 
-/* memset / memcpy / strlen — no libc in freestanding. */
+ 
 static void *k_memset(void *dst, int c, UINTN n) {
     UINT8 *d = dst;
     for (UINTN i = 0; i < n; i++) d[i] = (UINT8)c;
@@ -286,10 +286,10 @@ static UINTN k_strlen(const char *s) {
     return n;
 }
 
-/* ------------------------------------------------------------------ */
-/* Model loader — bare metal version                                    */
-/* Reads directly from file buffer into arena                          */
-/* ------------------------------------------------------------------ */
+ 
+ 
+ 
+ 
 
 typedef struct {
     void   *data;
@@ -320,18 +320,18 @@ static BOOLEAN model_load(void *buf, UINT64 sz) {
     return 1;
 }
 
-/* ------------------------------------------------------------------ */
-/* CPU inference — scalar fallback, no SIMD required                  */
-/* Runs after ExitBootServices when no OS exists.                     */
-/*                                                                    */
-/* No libm here: exp / cos / sin are short Taylor series and the      */
-/* reciprocal square root is the classic bit-hack estimate refined    */
-/* with two Newton-Raphson steps. These are approximations, good      */
-/* enough for the phase-1 dummy loop; the real engine (vbs_cpu.c)     */
-/* uses the platform math library.                                    */
-/* ------------------------------------------------------------------ */
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
 
-/* exp(x) for x in [-20, 0]: Taylor series through x^4/24, clamped. */
+ 
 static float approx_exp(float v) {
     float v2 = v * v;
     float ex = 1.0f + v + v2 * 0.5f + v2 * v * (1.0f / 6.0f) +
@@ -339,17 +339,17 @@ static float approx_exp(float v) {
     return ex < 0.0f ? 0.0f : ex;
 }
 
-/* exp(x) for x in roughly [-87, 88]: range-reduce by ln 2, take a
- * Taylor series on the small remainder, then scale by an exact
- * power of two built from the exponent bits (the same bit-hack
- * style as approx_rsqrt below). The exponent is clamped so an
- * out-of-range input yields a bounded value, never a bit pattern
- * that means something else. */
+ 
+
+
+
+
+
 static float approx_exp_full(float v) {
     const float ln2 = 0.6931471805599453f;
     const float inv_ln2 = 1.4426950408889634f;
     int k = (int)(v * inv_ln2 + (v >= 0.0f ? 0.5f : -0.5f));
-    float r = v - (float)k * ln2; /* |r| <= ln2/2 */
+    float r = v - (float)k * ln2;  
     float r2 = r * r;
     float er = 1.0f + r + r2 * 0.5f + r2 * r * (1.0f / 6.0f) +
                r2 * r2 * (1.0f / 24.0f) +
@@ -362,7 +362,7 @@ static float approx_exp_full(float v) {
     return er * scale;
 }
 
-/* 1/sqrt(mean): bit-hack seed, two Newton-Raphson refinements. */
+ 
 static float approx_rsqrt(float mean) {
     float y = mean;
     int bits;
@@ -374,7 +374,7 @@ static float approx_rsqrt(float mean) {
     return y;
 }
 
-/* RMS norm: x = x * (1/sqrt(mean(x^2) + eps)) * w */
+ 
 static void cpu_rms_norm(float *x, const float *w, int n) {
     float ss = 0.0f;
     for (int i = 0; i < n; i++) ss += x[i] * x[i];
@@ -382,7 +382,7 @@ static void cpu_rms_norm(float *x, const float *w, int n) {
     for (int i = 0; i < n; i++) x[i] = x[i] * scale * w[i];
 }
 
-/* Softmax (max-subtracted, exp clamped below at -20). */
+ 
 static void cpu_softmax(float *x, int n) {
     float max_val = x[0];
     for (int i = 1; i < n; i++)
@@ -398,9 +398,9 @@ static void cpu_softmax(float *x, int n) {
         for (int i = 0; i < n; i++) x[i] /= sum;
 }
 
-/* Matmul: C = A * B, A[M][K] B[K][N] C[M][N]
- * Non-static on purpose: phase 2 (gpu.c) links against this as the
- * CPU fallback for baremetal_gpu_matmul, so the triple loop exists once. */
+ 
+
+
 void cpu_matmul(const float *A, const float *B, float *C,
                 int M, int N, int K) {
     for (int m = 0; m < M; m++) {
@@ -413,7 +413,7 @@ void cpu_matmul(const float *A, const float *B, float *C,
     }
 }
 
-/* SiLU: x = x * sigmoid(x), sigmoid via a 3-term Taylor exp. */
+ 
 static void cpu_silu(float *x, int n) {
     for (int i = 0; i < n; i++) {
         float v = x[i];
@@ -425,17 +425,17 @@ static void cpu_silu(float *x, int n) {
     }
 }
 
-/* RoPE: rotary position embedding.
- * Each pair rotates by pos * theta^(-i/head_dim) with theta =
- * 10000 — the same schedule the real engine uses
- * (vbs_host_rope). The ratio between successive pair frequencies
- * is theta^(-2/head_dim) = exp(-2*ln(10000)/head_dim), computed
- * once and applied iteratively, so no per-pair exponentiation is
- * needed. The cos/sin Taylor terms stay small-angle
- * approximations, as the section header notes. */
+ 
+
+
+
+
+
+
+
 static void cpu_rope(float *x, int pos, int dim, int heads) {
     int head_dim = dim / heads;
-    /* 2*ln(10000) = 18.420680743952367 */
+     
     float ratio = approx_exp_full(-18.420680743952367f / (float)head_dim);
     for (int h = 0; h < heads; h++) {
         float freq = 1.0f;
@@ -453,9 +453,9 @@ static void cpu_rope(float *x, int pos, int dim, int heads) {
     }
 }
 
-/* ------------------------------------------------------------------ */
-/* Token generation loop — runs forever after EBS                     */
-/* ------------------------------------------------------------------ */
+ 
+ 
+ 
 
 #define MAX_SEQ 512
 #define MAX_DIM 4096
@@ -465,11 +465,11 @@ static float g_xb[MAX_DIM];
 static float g_q[MAX_DIM];
 static float g_k_buf[MAX_DIM];
 static float g_v_buf[MAX_DIM];
-static float g_logits[32000]; /* typical vocab size */
+static float g_logits[32000];  
 
-/* Print a single token ID to the console (hex for now).
- * Phase 1.5: map token IDs to UTF-8 using the vocab table from
- * the model file. */
+ 
+
+
 static void print_token(int tok) {
     puts_ascii("tok:");
     put_hex64((UINT64)tok);
@@ -480,44 +480,44 @@ static void inference_loop(void) {
     puts_ascii("VBS inference loop started");
     put_newline();
 
-    /* Fake token generation — real weight loading comes from the
-     * model file. Phase 1.1: wire g_model.data to weight slices
-     * by name lookup. */
-    int token = 1; /* BOS */
+     
+
+
+    int token = 1;  
     int pos = 0;
 
-    /* RMS-norm weights are all ones: allocate once, fill once. The
-     * arena already holds the model, so if it cannot fit the 16 KB
-     * vector, fall back to a stack buffer. */
+     
+
+
     float *w_ones = (float *)arena_alloc(MAX_DIM * sizeof(float));
     float w_ones_stack[MAX_DIM];
     if (!w_ones) w_ones = w_ones_stack;
-    UINT32 one_bits = 0x3F800000; /* bit pattern for 1.0f */
+    UINT32 one_bits = 0x3F800000;  
     for (int i = 0; i < MAX_DIM; i++)
         k_memcpy(&w_ones[i], &one_bits, 4);
 
     while (1) {
         k_memset(g_x, 0, sizeof(g_x));
-        g_x[token % MAX_DIM] = 1.0f; /* dummy embedding */
+        g_x[token % MAX_DIM] = 1.0f;  
 
-        /* RMS norm against a vector of ones. */
+         
         cpu_rms_norm(g_x, w_ones, MAX_DIM);
 
         k_memcpy(g_xb, g_x, MAX_DIM * sizeof(float));
 
         cpu_rope(g_xb, pos, MAX_DIM, 32);
 
-        /* MLP activation (SiLU) on the post-attention vector. */
+         
         cpu_silu(g_xb, MAX_DIM);
 
-        /* Dummy logits (identity). */
+         
         k_memset(g_logits, 0, sizeof(g_logits));
         for (int i = 0; i < MAX_DIM && i < 32000; i++)
             g_logits[i] = g_xb[i % MAX_DIM];
 
         cpu_softmax(g_logits, 32000);
 
-        /* Greedy sample. */
+         
         int next = 0;
         float best = g_logits[0];
         for (int i = 1; i < 32000; i++) {
@@ -539,9 +539,9 @@ static void inference_loop(void) {
     }
 }
 
-/* ------------------------------------------------------------------ */
-/* Memory map acquisition and ExitBootServices                        */
-/* ------------------------------------------------------------------ */
+ 
+ 
+ 
 
 static BOOLEAN exit_boot_services(void) {
     UINTN mmap_size = 0;
@@ -549,7 +549,7 @@ static BOOLEAN exit_boot_services(void) {
     UINTN desc_size = 0;
     UINT32 desc_ver = 0;
 
-    /* First call returns the size (BUFFER_TOO_SMALL is expected). */
+     
     EFI_STATUS s = g_bs->GetMemoryMap(&mmap_size, NULL,
                                       &map_key, &desc_size, &desc_ver);
     if (s != EFI_BUFFER_TOO_SMALL && EFI_ERROR(s)) {
@@ -558,12 +558,12 @@ static BOOLEAN exit_boot_services(void) {
         return 0;
     }
 
-    /* Slack for the map growing during AllocatePages. */
+     
     mmap_size += 4 * desc_size;
 
     UINT64 mmap_pages = (mmap_size + 4095) / 4096;
     UINT64 mmap_phys = 0;
-    s = g_bs->AllocatePages(0 /* AllocateAnyPages */,
+    s = g_bs->AllocatePages(0  ,
                             EfiLoaderData, mmap_pages, &mmap_phys);
     if (EFI_ERROR(s)) {
         puts_ascii("AllocatePages for mmap failed");
@@ -581,7 +581,7 @@ static BOOLEAN exit_boot_services(void) {
 
     s = g_bs->ExitBootServices(g_img, map_key);
     if (EFI_ERROR(s)) {
-        /* Map key stale — refresh once and retry. */
+         
         s = g_bs->GetMemoryMap(&mmap_size, mmap, &map_key,
                                &desc_size, &desc_ver);
         if (!EFI_ERROR(s))
@@ -594,20 +594,20 @@ static BOOLEAN exit_boot_services(void) {
         return 0;
     }
 
-    /* Boot Services are gone. g_bs is now invalid. */
+     
     puts_ascii("ExitBootServices: ok — OS services offline");
     return 1;
 }
 
-/* ------------------------------------------------------------------ */
-/* Load model from EFI Simple File System                             */
-/* ------------------------------------------------------------------ */
+ 
+ 
+ 
 
 static BOOLEAN load_model_from_fs(void) {
     UINTN n_handles = 0;
     EFI_HANDLE *handles = NULL;
     EFI_STATUS s = g_bs->LocateHandleBuffer(
-        2 /* ByProtocol */,
+        2  ,
         g_sfsp_guid,
         NULL,
         &n_handles,
@@ -634,11 +634,11 @@ static BOOLEAN load_model_from_fs(void) {
         return 0;
     }
 
-    /* Try to open \model.gguf */
+     
     EFI_FILE_PROTOCOL *file = NULL;
     CHAR16 model_path[] = { '\\', 'm', 'o', 'd', 'e', 'l', '.', 'g', 'g', 'u', 'f', 0 };
     s = root->Open(root, &file, model_path,
-                   0x0000000000000001ULL /* EFI_FILE_MODE_READ */, 0);
+                   0x0000000000000001ULL  , 0);
     if (EFI_ERROR(s) || !file) {
         puts_ascii("model.gguf not found");
         put_newline();
@@ -648,8 +648,8 @@ static BOOLEAN load_model_from_fs(void) {
     puts_ascii("model.gguf found — loading...");
     put_newline();
 
-    /* Read up to 32MB into the arena, reserved through the bump
-     * allocator so the model buffer is its first allocation. */
+     
+
     UINT8 *buf = (UINT8 *)arena_alloc(sizeof(g_arena));
     if (!buf) {
         puts_ascii("Arena full before model load");
@@ -669,14 +669,14 @@ static BOOLEAN load_model_from_fs(void) {
     put_hex64((UINT64)sz);
     puts_ascii(" bytes read");
     put_newline();
-    g_arena_pos = sz; /* bump allocator starts after the model */
+    g_arena_pos = sz;  
 
     return model_load(buf, (UINT64)sz);
 }
 
-/* ------------------------------------------------------------------ */
-/* UEFI entry point                                                    */
-/* ------------------------------------------------------------------ */
+ 
+ 
+ 
 
 EFI_STATUS efi_main(EFI_HANDLE ImageHandle,
                     EFI_SYSTEM_TABLE *SystemTable) {
@@ -687,8 +687,8 @@ EFI_STATUS efi_main(EFI_HANDLE ImageHandle,
     g_st->ConOut->OutputString(g_st->ConOut,
         (CHAR16[]){ 'V', 'B', 'S', ' ', 'p', 'h', '1', ' ', 'b', 'o', 'o', 't', '\r', '\n', 0 });
 
-    /* Load the model before exiting boot services
-       (we need AllocatePages / FS access). */
+     
+
     if (!load_model_from_fs()) {
         puts_ascii("Model load failed — continuing with dummy weights");
         put_newline();
@@ -698,9 +698,9 @@ EFI_STATUS efi_main(EFI_HANDLE ImageHandle,
         while (1) { __asm__ volatile("hlt"); }
     }
 
-    /* === Boot services are gone. No OS. We are the OS. === */
+     
 
-    inference_loop(); /* never returns */
+    inference_loop();  
 
     while (1) { __asm__ volatile("hlt"); }
     return EFI_SUCCESS;

@@ -1,31 +1,31 @@
 #ifndef VBS_MODEL_H
 #define VBS_MODEL_H
 
-/* vbs_model.h — model file reader (the engine's model format).
- *
- * Reads the binary model format: a header, key/value metadata, tensor
- * descriptions, then 32-byte-aligned tensor data. The file is memory
- * mapped read-only; tensors are views into the mapping, never copied.
- *
- * Kept external interface names (these must stay exactly as written
- * because they are the file format's own vocabulary, not our naming):
- *   - "GGUF" magic bytes: the format's file signature; the loader
- *     rejects files that do not start with these four bytes.
- *   - Metadata keys ("general.*", "llama.*", "tokenizer.ggml.*"):
- *     key strings stored inside model files; renaming them would make
- *     real files unreadable.
- *   - The ".gguf" filename extension: the format's file suffix.
- *   - Quantization codes (Q8_0, Q4_K, ...) and the numeric values of
- *     the VBS_MODEL_TYPE_* enum: the format's type vocabulary. The
- *     enum's spelling is ours; its numbers are the format's.
- */
+ 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 #include "vbs_preamble.h"
 #include "vbs_port.h"
 
 VBS_EXTERN_C_BEGIN
 
-/* Tensor element encoding. Values are the format's type codes. */
+ 
 typedef enum {
     VBS_MODEL_TYPE_F32     = 0,
     VBS_MODEL_TYPE_F16     = 1,
@@ -60,17 +60,17 @@ typedef enum {
     VBS_MODEL_TYPE_TQ2_0   = 35,
     VBS_MODEL_TYPE_MXFP4   = 39,
     VBS_MODEL_TYPE_LNS8    = 40,
-    VBS_MODEL_TYPE_I8G     = 100  /* internal dequant target only, not a model file type */
+    VBS_MODEL_TYPE_I8G     = 100   
 } vbs_model_type_t;
 
-/* How one block of a tensor type is laid out on disk. */
+ 
 typedef struct {
     uint32_t elements_per_block;
     uint32_t bytes_per_block;
 } vbs_block_geometry_t;
 
-/* Fill *out_geom for a type. Returns false for types with no known
- * block geometry (the loader refuses those tensors). */
+ 
+
 bool vbs_get_geometry(vbs_model_type_t type, vbs_block_geometry_t *out_geom);
 
 typedef struct {
@@ -94,8 +94,8 @@ typedef struct {
 
 typedef struct {
     char *path;
-    vbs_mmap_t filemap; /* owns the file mapping (fd/HANDLEs); map mirrors it */
-    void *map;          /* == filemap.ptr; kept so readers need no change */
+    vbs_mmap_t filemap;  
+    void *map;           
     uint64_t file_size;
     uint32_t version;
     uint32_t alignment;
@@ -126,4 +126,4 @@ bool vbs_model_copy_packed_tile(
 
 VBS_EXTERN_C_END
 
-#endif /* VBS_MODEL_H */
+#endif  

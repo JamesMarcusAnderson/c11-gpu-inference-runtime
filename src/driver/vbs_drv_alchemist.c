@@ -1,39 +1,39 @@
-/* vbs_drv_alchemist.c — Alchemist driver: Xe DRM userspace layer.
- *
- * Talks to the GPU through the Xe DRM UAPI (/dev/dri/renderD*) only.
- * The kernel owns bring-up, firmware, scheduling, page tables, and
- * memory management; this layer owns the userspace side (digest
- * §3.4): open the render node, DEVICE_QUERY (engines, memory
- * regions, config), GEM buffers + VM_BIND, VM_CREATE,
- * EXEC_QUEUE_CREATE on a COMPUTE engine, batch-buffer construction
- * (via the encoder), EXEC submission, syncobj fences.
- *
- * FIRMWARE (digest §2): compute needs exactly one firmware blob,
- * i915/dg2_guc_70.bin (GuC, API ver 70.83.0) — the KERNEL driver
- * loads it; this userspace driver NEVER loads, embeds, or ships
- * firmware. If the blob is missing from the system's linux-firmware
- * install, the xe driver will not bring the device up and open
- * fails here (DEVICE_QUERY returns an error). HuC, DMC, and GSC
- * blobs are not needed for compute on DG2 (digest §2).
- *
- * All ioctl numbers, struct fields, and enum values come from the
- * spec digest §3 (source: include/uapi/drm/xe_drm.h, Linux v7.3.5)
- * and come from the system UAPI header <drm/xe_drm.h> —
- * included, never vendored. The system header is stale
- * (digest §3.1: 63 DRM_XE defines vs 127 in v7.3.5); the struct
- * layouts for every ioctl used here were verified identical to
- * v7.3.5 by diffing, and the few v7.3.5 constants the system header
- * lacks are defined below under #ifndef guards, citing the digest.
- *
- * Platform: Linux only. On any other platform (or a Linux system
- * without the Xe UAPI headers) this file compiles to the framework's
- * fallback ops table that reports "no device", so the top-level build keeps
- * working on macOS / Windows / MSVC.
- *
- * Originality: written from the digest's documented facts. The code
- * is our own — nothing here comes from Mesa, Intel's compute runtime,
- * libdrm, or any other implementation.
- */
+ 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 #include "vbs_drv_alchemist.h"
 
@@ -41,9 +41,9 @@
 #include <stdlib.h>
 #include <string.h>
 
-/* ------------------------------------------------------------------ */
-/* Platform gate                                                       */
-/* ------------------------------------------------------------------ */
+ 
+ 
+ 
 
 #if defined(__linux__)
 #  if defined(__has_include)
@@ -56,7 +56,7 @@
 #endif
 
 #ifdef VBS_DRV_ALCHEMIST_HAVE_UAPI
-/* ---- Real implementation: Linux + Xe DRM UAPI --------------------- */
+ 
 
 #include <errno.h>
 #include <fcntl.h>
@@ -66,88 +66,88 @@
 #include <drm/drm.h>
 #include <drm/xe_drm.h>
 
-/* v7.3.5 constant the stale system header lacks (digest §3.3,
- * xe_drm.h v7.3.5 lines 939-956): the PCI_BARRIER mmap flag for
- * VRAM CPU mappings. The value comes from the digest's kernel.org
- * header; where the system header differs, the digest governs.
- * Guarded so a newer system header wins. (Other v7.3.5 additions —
- * e.g. VM_BIND_FLAG_IMMEDIATE/READONLY — are not needed by v1 and
- * are deliberately not defined here.) */
+ 
+
+
+
+
+
+
 #ifndef DRM_XE_MMAP_OFFSET_FLAG_PCI_BARRIER
 #  define DRM_XE_MMAP_OFFSET_FLAG_PCI_BARRIER (1 << 0)
 #endif
 
-/* Last detailed failure message (single-threaded use, like the rest
- * of v1). */
+ 
+
 static char g_last_error[256];
 
 const char *vbs_drv_alchemist_last_error(void) { return g_last_error; }
 
-/* ------------------------------------------------------------------ */
-/* Constants                                                           */
-/* ------------------------------------------------------------------ */
+ 
+ 
+ 
 
-/* First render node is renderD128 (digest §3.1;
- * Documentation/gpu/drm-uapi.rst). Scan 16 nodes; a machine with
- * more GPUs than that is out of scope. */
+ 
+
+
 #define VBS_DRV_ALCHEMIST_FIRST_RENDER_NODE 128
 #define VBS_DRV_ALCHEMIST_MAX_RENDER_NODES  16
 
-/* VA-space split (a driver choice, not a hardware fact): the low
- * 4 GiB is left to the kernel; the userspace driver manages
- * [4 GiB, 2^VA_BITS) of the 48-bit PPGTT (digest §7.2). Keeping
- * VA 0 out of circulation also preserves the framework's
- * gpu_va == 0 "unmapped" sentinel. */
+ 
+
+
+
+
 #define VBS_DRV_ALCHEMIST_UMD_VA_BASE (1ULL << 32)
 
-/* Persistent buffers (created at open): the batch buffer the CPU
- * rewrites every submit, and the state BO holding the binding
- * table + surface states for launches. Both live in sysmem (the
- * CPU rewrites them constantly; the GPU reads them once). The
- * batch BO's extra mapped tail also covers the hardware's
- * over-fetch past MI_BATCH_BUFFER_END (digest §4.1: "a single
- * extra page beyond the batch buffer is sufficient"). */
+ 
+
+
+
+
+
+
 #define VBS_DRV_ALCHEMIST_BATCHBUF_BYTES (64u * 1024u)
 
-/* Launch completion timeout: a single kernel launch that runs over
- * a minute is treated as hung rather than hanging the engine
- * forever. */
+ 
+
+
 #define VBS_DRV_ALCHEMIST_LAUNCH_TIMEOUT_MS 60000u
 
-/* ------------------------------------------------------------------ */
-/* Alchemist PCI device ids — digest §1,                                */
-/* include/drm/intel/pciids.h (Linux v7.3.5)                            */
-/* ------------------------------------------------------------------ */
+ 
+ 
+ 
+ 
 
 typedef struct {
     uint16_t pci_device_id;
-    const char *die; /* G10/G11/G12 — product names are not in the
-                      * digest, so the die is the honest label. */
+    const char *die;  
+
 } alchemist_pci_entry_t;
 
 static const alchemist_pci_entry_t g_alchemist_pci_ids[] = {
-    /* ACM-G10 desktop */
+     
     { 0x56A0, "DG2-G10" }, { 0x56A1, "DG2-G10" }, { 0x56A2, "DG2-G10" },
-    /* ACM-G10 engineering */
+     
     { 0x56BE, "DG2-G10" }, { 0x56BF, "DG2-G10" },
-    /* ACM-G10 mobile */
+     
     { 0x5690, "DG2-G10" }, { 0x5691, "DG2-G10" }, { 0x5692, "DG2-G10" },
-    /* Flex 170 (ATS-M150) */
+     
     { 0x56C0, "DG2-G10" }, { 0x56C2, "DG2-G10" },
-    /* ACM-G11 desktop */
+     
     { 0x56A5, "DG2-G11" }, { 0x56A6, "DG2-G11" },
     { 0x56B0, "DG2-G11" }, { 0x56B1, "DG2-G11" },
-    /* ACM-G11 engineering */
+     
     { 0x56BA, "DG2-G11" }, { 0x56BB, "DG2-G11" },
     { 0x56BC, "DG2-G11" }, { 0x56BD, "DG2-G11" },
-    /* ACM-G11 mobile */
+     
     { 0x5693, "DG2-G11" }, { 0x5694, "DG2-G11" }, { 0x5695, "DG2-G11" },
-    /* Flex 140 (ATS-M75) */
+     
     { 0x56C1, "DG2-G11" },
-    /* ACM-G12 desktop */
+     
     { 0x56A3, "DG2-G12" }, { 0x56A4, "DG2-G12" },
     { 0x56B2, "DG2-G12" }, { 0x56B3, "DG2-G12" },
-    /* ACM-G12 mobile */
+     
     { 0x5696, "DG2-G12" }, { 0x5697, "DG2-G12" },
 };
 
@@ -159,17 +159,17 @@ static const char *alchemist_pci_die(uint16_t id) {
     return NULL;
 }
 
-/* Node paths found by the last probe, indexed by vendor-local index. */
+ 
 static char g_node_paths[VBS_DRV_MAX_DEVICES][VBS_DRV_NODE_PATH_LEN];
 
-/* ------------------------------------------------------------------ */
-/* Device queries — digest §3.3 (two-call pattern)                     */
-/*                                                                     */
-/* First call with size = 0 learns the required size; the second
- * call with a buffer of exactly that size fills it. Returns 0 on
- * success with *out pointing at a malloc'd reply the caller frees,
- * or -errno on failure. */
-/* ------------------------------------------------------------------ */
+ 
+ 
+ 
+ 
+
+
+
+ 
 
 static int alchemist_query(int fd, uint32_t query, void **out,
                        uint32_t *size_out) {
@@ -198,7 +198,7 @@ static int alchemist_query(int fd, uint32_t query, void **out,
     return 0;
 }
 
-/* Count set bits in a byte range (for topology masks). */
+ 
 static uint32_t popcount_bytes(const uint8_t *p, size_t n) {
     uint32_t total = 0;
     for (size_t i = 0; i < n; i++) {
@@ -211,12 +211,12 @@ static uint32_t popcount_bytes(const uint8_t *p, size_t n) {
     return total;
 }
 
-/* EU count from the GT_TOPOLOGY query (digest §3.3): the reply is a
- * sequence of struct drm_xe_query_topology_mask records (8-byte
- * header + num_bytes of mask). Total EUs = (compute DSS count) x
- * (EUs per DSS), from the DSS_COMPUTE and EU_PER_DSS masks. Returns
- * 0 when the query fails or the reply does not parse cleanly — the
- * count is informational only, never load-bearing. */
+ 
+
+
+
+
+
 static uint32_t alchemist_eu_count(int fd) {
     void *reply = NULL;
     uint32_t size = 0;
@@ -230,7 +230,7 @@ static uint32_t alchemist_eu_count(int fd) {
                                                         off);
         uint32_t nbytes = rec->num_bytes;
         if (nbytes > size - off - sizeof(*rec))
-            break; /* malformed: stop parsing */
+            break;  
         if (rec->type == DRM_XE_TOPO_DSS_COMPUTE)
             dss = popcount_bytes(rec->mask, nbytes);
         else if (rec->type == DRM_XE_TOPO_EU_PER_DSS)
@@ -238,20 +238,20 @@ static uint32_t alchemist_eu_count(int fd) {
         off += sizeof(*rec) + nbytes;
     }
     free(reply);
-    if (off != size) return 0; /* trailing garbage: do not trust it */
+    if (off != size) return 0;  
     return dss * eu_per_dss;
 }
 
-/* ------------------------------------------------------------------ */
-/* Probe                                                               */
-/* ------------------------------------------------------------------ */
+ 
+ 
+ 
 
-/* Node check for the framework's render-node scan: fd is an open
- * xe node (the framework already confirmed the driver name). Read
- * the PCI device id from the CONFIG query (digest §3.3:
- * REV_AND_DEVICE_ID — device id in the lower 16 bits, revision in
- * the next 8) and match the Alchemist DG2 list (digest §1). Fills
- * *info and returns true for a device this driver handles. */
+ 
+
+
+
+
+
 static bool alchemist_check_node(int fd, vbs_drv_device_info_t *info,
                                  void *ctx) {
     (void)ctx;
@@ -272,14 +272,14 @@ static bool alchemist_check_node(int fd, vbs_drv_device_info_t *info,
     const char *die = alchemist_pci_die(pci_device);
     free(cfg_reply);
     if (!die)
-        return false; /* xe GPU, but not an Alchemist DG2 we drive */
+        return false;  
     snprintf(info->name, sizeof(info->name),
              "Intel Arc Alchemist (%s, Xe-HPG)", die);
     info->pci_vendor_id = VBS_DRV_ALCHEMIST_PCI_VENDOR;
     info->pci_device_id = pci_device;
     info->chipset_id = revision;
-    /* Memory: prefer VRAM total, fall back to sysmem total
-     * (digest §3.3, MEM_REGIONS query). */
+     
+
     void *mem_reply = NULL;
     if (alchemist_query(fd, DRM_XE_DEVICE_QUERY_MEM_REGIONS, &mem_reply,
                     NULL) == 0) {
@@ -298,7 +298,7 @@ static bool alchemist_check_node(int fd, vbs_drv_device_info_t *info,
         free(mem_reply);
     }
     info->compute_units = alchemist_eu_count(fd);
-    /* One batch buffer per EXEC at width 1 (digest §3.3). */
+     
     info->max_push_count = 1;
     return true;
 }
@@ -310,48 +310,48 @@ static vbs_drv_status_t alchemist_probe(vbs_drv_device_info_t *infos,
         NULL, infos, cap, count, g_node_paths);
 }
 
-/* ------------------------------------------------------------------ */
-/* Per-buffer and per-device vendor state                              */
-/* ------------------------------------------------------------------ */
+ 
+ 
+ 
 
 typedef struct {
-    uint32_t handle;     /* GEM handle (0 = none) */
-    uint64_t map_offset; /* mmap offset from GEM_MMAP_OFFSET */
-    uint64_t va;         /* bound GPU VA (0 = unbound) */
-    size_t   va_size;    /* bound size (page-rounded) */
-    bool     mapped;     /* host_ptr is a live mmap */
-    bool     in_vram;    /* placed in VRAM (needs PCI_BARRIER mmap) */
+    uint32_t handle;      
+    uint64_t map_offset;  
+    uint64_t va;          
+    size_t   va_size;     
+    bool     mapped;      
+    bool     in_vram;     
 } alchemist_bo_t;
 
 typedef struct {
-    int fd;              /* render-node fd (-1 = closed) */
-    uint32_t vm_id;      /* xe VM id (0 = none) */
-    uint32_t exec_queue_id; /* compute exec queue id (0 = none) */
+    int fd;               
+    uint32_t vm_id;       
+    uint32_t exec_queue_id;  
     struct drm_xe_engine_class_instance compute_engine;
-    uint32_t vram_instance;   /* mem-region instance numbers */
+    uint32_t vram_instance;    
     uint32_t sysmem_instance;
-    uint32_t vram_min_page;   /* region min_page_size values */
+    uint32_t vram_min_page;    
     uint32_t sysmem_min_page;
     bool     has_vram;
     uint32_t va_bits;
-    alchemist_bo_t batchbuf; /* persistent batch-buffer BO */
-    alchemist_bo_t statebo;  /* persistent binding-table/surface-state BO */
-    void *batchbuf_ptr;  /* CPU mapping of the batch buffer */
-    void *statebo_ptr;   /* CPU mapping of the state BO */
-    vbs_drv_fence_t last_fence; /* fence of the last submit, if any */
+    alchemist_bo_t batchbuf;  
+    alchemist_bo_t statebo;   
+    void *batchbuf_ptr;   
+    void *statebo_ptr;    
+    vbs_drv_fence_t last_fence;  
 } alchemist_dev_t;
 
 static size_t round_up_to(size_t size, size_t align) {
     return (size + align - 1) & ~(align - 1);
 }
 
-/* Bind or unbind one BO at a VA (digest §3.3, VM_BIND). The bind
- * runs on the default VM bind engine (exec_queue_id 0) and is
- * synchronous on a non-faulting VM (our VM is created with flags
- * 0, so no IMMEDIATE flag is needed — that flag only matters for
- * fault-mode VMs). pat_index is 0: the PAT index values are
- * UNSOURCED in the digest (§9 item 6), so the kernel default is
- * used. */
+ 
+
+
+
+
+
+
 static int alchemist_vm_bind(alchemist_dev_t *id, uint32_t vm_id, uint32_t handle,
                          uint64_t va, uint64_t size, bool unbind) {
     struct drm_xe_vm_bind_op op;
@@ -366,7 +366,7 @@ static int alchemist_vm_bind(alchemist_dev_t *id, uint32_t vm_id, uint32_t handl
     struct drm_xe_vm_bind vb;
     memset(&vb, 0, sizeof(vb));
     vb.vm_id = vm_id;
-    vb.exec_queue_id = 0; /* default VM bind engine */
+    vb.exec_queue_id = 0;  
     vb.num_binds = 1;
     vb.bind = op;
     vb.num_syncs = 0;
@@ -374,12 +374,12 @@ static int alchemist_vm_bind(alchemist_dev_t *id, uint32_t vm_id, uint32_t handl
     return vbs_drv_ioctl(id->fd, DRM_IOCTL_XE_VM_BIND, &vb);
 }
 
-/* Create a GEM buffer in the given memory region, bind it at a
- * framework-allocated GPU VA, and optionally map it for the CPU.
- * `region_instance` is the mem-region instance from the
- * MEM_REGIONS query; `min_page` is that region's min_page_size;
- * `is_vram` selects the VRAM mmap path (NEEDS_VISIBLE_VRAM +
- * PCI_BARRIER). */
+ 
+
+
+
+
+
 static vbs_drv_status_t alchemist_bo_create(vbs_drv_device_t *dev,
                                         alchemist_bo_t *bo, size_t size,
                                         uint32_t region_instance,
@@ -387,14 +387,14 @@ static vbs_drv_status_t alchemist_bo_create(vbs_drv_device_t *dev,
                                         bool host_visible,
                                         void **cpu_ptr_out) {
     alchemist_dev_t *id = (alchemist_dev_t *)dev->vendor;
-    /* The placement mask is a 32-bit field of instance bits. */
+     
     if (region_instance >= 32) return VBS_DRV_ERR_INVALID_ARG;
     memset(bo, 0, sizeof(*bo));
     size_t align = min_page > 4096 ? min_page : 4096;
     size_t alloc_size = round_up_to(size, align);
-    if (alloc_size < size) return VBS_DRV_ERR_INVALID_ARG; /* overflow */
-    /* GEM_CREATE (digest §3.3): size aligned to the region's
-     * min_page_size; placement is a mask of memory instances. */
+    if (alloc_size < size) return VBS_DRV_ERR_INVALID_ARG;  
+     
+
     struct drm_xe_gem_create gc;
     memset(&gc, 0, sizeof(gc));
     gc.size = alloc_size;
@@ -409,7 +409,7 @@ static vbs_drv_status_t alchemist_bo_create(vbs_drv_device_t *dev,
     }
     bo->handle = gc.handle;
     bo->in_vram = is_vram;
-    /* Allocate a VA in the userspace-managed region and bind. */
+     
     vbs_drv_status_t st =
         vbs_drv_va_alloc(&dev->va_space, alloc_size, align, &bo->va);
     if (st != VBS_DRV_OK) {
@@ -426,8 +426,8 @@ static vbs_drv_status_t alchemist_bo_create(vbs_drv_device_t *dev,
     }
     if (host_visible && cpu_ptr_out) {
         *cpu_ptr_out = NULL;
-        /* GEM_MMAP_OFFSET + mmap (digest §3.3, §7.1). VRAM CPU
-         * mappings use the PCI_BARRIER flag. */
+         
+
         struct drm_xe_gem_mmap_offset mo;
         memset(&mo, 0, sizeof(mo));
         mo.handle = bo->handle;
@@ -459,9 +459,9 @@ fail_close:
     return VBS_DRV_ERR_IO;
 }
 
-/* Destroy a BO created by alchemist_bo_create: unbind the VA and close
- * the GEM handle. The caller unmaps any CPU mapping first (it owns
- * the pointer). */
+ 
+
+
 static void alchemist_bo_destroy(vbs_drv_device_t *dev, alchemist_bo_t *bo) {
     alchemist_dev_t *id = (alchemist_dev_t *)dev->vendor;
     if (!id || id->fd < 0) return;
@@ -477,22 +477,22 @@ static void alchemist_bo_destroy(vbs_drv_device_t *dev, alchemist_bo_t *bo) {
     }
 }
 
-/* ------------------------------------------------------------------ */
-/* Open / close — digest §3.4 (submission flow)                        */
-/*                                                                     */
-/* FIRMWARE NOTE (digest §2): compute needs i915/dg2_guc_70.bin
- * installed on the system. The kernel loads it at device bring-up;
- * this driver never touches firmware. If the blob is missing, the
- * xe driver will not bring the device up and the queries below
- * fail — open then reports NO_DEVICE/IO with the failing ioctl
- * named in the last-error string. */
-/* ------------------------------------------------------------------ */
+ 
+ 
+ 
+ 
 
-/* Release every resource a half-open or open device holds, in
- * reverse allocation order. Tolerates partial state (fd open but
- * no VM, no batch buffer, and so on). When drop_fence is true the
- * pending submit fence is destroyed too; the open-failure path
- * passes false because no submit has happened yet. */
+
+
+
+
+ 
+
+ 
+
+
+
+
 static void alchemist_teardown(vbs_drv_device_t *dev, bool drop_fence) {
     alchemist_dev_t *id = (alchemist_dev_t *)dev->vendor;
     if (drop_fence && id->last_fence != VBS_DRV_FENCE_NONE &&
@@ -540,7 +540,7 @@ static vbs_drv_status_t alchemist_open(size_t index, vbs_drv_device_t *dev) {
     id->last_fence = VBS_DRV_FENCE_NONE;
     dev->vendor = id;
 
-    /* 1. Open the render node (digest §3.1). */
+     
     id->fd = open(g_node_paths[index], O_RDWR);
     if (id->fd < 0) {
         vbs_drv_note_error(g_last_error, sizeof(g_last_error), "open render node", errno);
@@ -549,8 +549,8 @@ static vbs_drv_status_t alchemist_open(size_t index, vbs_drv_device_t *dev) {
         return VBS_DRV_ERR_IO;
     }
 
-    /* 2. ENGINES query: find a COMPUTE-class engine instance
-     * (digest §3.3, DRM_XE_ENGINE_CLASS_COMPUTE = 4). */
+     
+
     void *eng_reply = NULL;
     int r = alchemist_query(id->fd, DRM_XE_DEVICE_QUERY_ENGINES, &eng_reply, NULL);
     if (r != 0) {
@@ -574,8 +574,8 @@ static vbs_drv_status_t alchemist_open(size_t index, vbs_drv_device_t *dev) {
         goto fail;
     }
 
-    /* 3. MEM_REGIONS query: VRAM + sysmem region instances and
-     * their min_page_size values (digest §3.3). */
+     
+
     void *mem_reply = NULL;
     r = alchemist_query(id->fd, DRM_XE_DEVICE_QUERY_MEM_REGIONS, &mem_reply, NULL);
     if (r != 0) {
@@ -604,7 +604,7 @@ static vbs_drv_status_t alchemist_open(size_t index, vbs_drv_device_t *dev) {
         goto fail;
     }
 
-    /* 4. CONFIG query: VA_BITS + MIN_ALIGNMENT (digest §3.3). */
+     
     void *cfg_reply = NULL;
     r = alchemist_query(id->fd, DRM_XE_DEVICE_QUERY_CONFIG, &cfg_reply, NULL);
     if (r != 0) {
@@ -616,16 +616,16 @@ static vbs_drv_status_t alchemist_open(size_t index, vbs_drv_device_t *dev) {
     if (cfg->num_params > DRM_XE_QUERY_CONFIG_VA_BITS)
         va_bits = (uint32_t)cfg->info[DRM_XE_QUERY_CONFIG_VA_BITS];
     free(cfg_reply);
-    /* va_bits must leave room for the 4 GiB kernel floor and must
-     * be below 64 (1ULL << 64 is undefined). */
+     
+
     if (va_bits <= 32 || va_bits >= 64) {
         vbs_drv_note_error(g_last_error, sizeof(g_last_error), "CONFIG query returned an unusable VA_BITS", 0);
         goto fail;
     }
     id->va_bits = va_bits;
 
-    /* 5. VM_CREATE with flags 0 (non-faulting VM: binds are
-     * synchronous — digest §3.3). */
+     
+
     struct drm_xe_vm_create vc;
     memset(&vc, 0, sizeof(vc));
     vc.flags = 0;
@@ -643,9 +643,9 @@ static vbs_drv_status_t alchemist_open(size_t index, vbs_drv_device_t *dev) {
         goto fail;
     }
 
-    /* 6. EXEC_QUEUE_CREATE: width 1, one placement, the COMPUTE
-     * engine instance, this VM (digest §3.3: "for a single-CCS
-     * submit use width = 1, num_placements = 1"). */
+     
+
+
     struct drm_xe_exec_queue_create eqc;
     memset(&eqc, 0, sizeof(eqc));
     eqc.width = 1;
@@ -660,9 +660,9 @@ static vbs_drv_status_t alchemist_open(size_t index, vbs_drv_device_t *dev) {
     }
     id->exec_queue_id = eqc.exec_queue_id;
 
-    /* 7. Persistent buffers: batch buffer + state BO, both in
-     * sysmem and host-visible (the CPU rewrites them every
-     * submit/launch). */
+     
+
+
     vbs_drv_status_t st = alchemist_bo_create(
         dev, &id->batchbuf, VBS_DRV_ALCHEMIST_BATCHBUF_BYTES,
         id->sysmem_instance, id->sysmem_min_page, false, true,
@@ -675,7 +675,7 @@ static vbs_drv_status_t alchemist_open(size_t index, vbs_drv_device_t *dev) {
     return VBS_DRV_OK;
 
 fail:
-    /* Close tolerates partial state (fd open but no VM, etc.). */
+     
     alchemist_teardown(dev, false);
     return VBS_DRV_ERR_IO;
 }
@@ -685,9 +685,9 @@ static void alchemist_close(vbs_drv_device_t *dev) {
     alchemist_teardown(dev, true);
 }
 
-/* ------------------------------------------------------------------ */
-/* Buffers — digest §7.1                                               */
-/* ------------------------------------------------------------------ */
+ 
+ 
+ 
 
 static vbs_drv_status_t alchemist_alloc_buffer(vbs_drv_device_t *dev,
                                            size_t size, uint32_t flags,
@@ -704,11 +704,11 @@ static vbs_drv_status_t alchemist_alloc_buffer(vbs_drv_device_t *dev,
     bool device_local = (flags & VBS_DRV_BUF_DEVICE_LOCAL) != 0;
     void *cpu_ptr = NULL;
     vbs_drv_status_t st;
-    /* Preferred placement: VRAM when device-local memory is asked
-     * for (and VRAM exists), else sysmem. A VRAM placement can
-     * fail (small BAR, NEEDS_VISIBLE_VRAM pressure), so fall back
-     * to sysmem — slower, but correct — rather than failing the
-     * allocation outright. */
+     
+
+
+
+
     if (device_local && id->has_vram) {
         st = alchemist_bo_create(dev, bo, size, id->vram_instance,
                              id->vram_min_page, true, host_visible,
@@ -719,7 +719,7 @@ static vbs_drv_status_t alchemist_alloc_buffer(vbs_drv_device_t *dev,
             buf->host_ptr = cpu_ptr;
             return VBS_DRV_OK;
         }
-        /* Fall through to the sysmem retry. */
+         
     }
     st = alchemist_bo_create(dev, bo, size, id->sysmem_instance,
                          id->sysmem_min_page, false, host_visible,
@@ -728,7 +728,7 @@ static vbs_drv_status_t alchemist_alloc_buffer(vbs_drv_device_t *dev,
         return vbs_drv_drop_failed_buffer(buf, bo, st);
     buf->alloc_size = bo->va_size;
     buf->gpu_va = bo->va;
-    buf->host_ptr = cpu_ptr; /* NULL when not host-visible */
+    buf->host_ptr = cpu_ptr;  
     return VBS_DRV_OK;
 }
 
@@ -747,13 +747,13 @@ static void alchemist_free_buffer(vbs_drv_buffer_t *buf) {
 
 static vbs_drv_status_t alchemist_map_buffer(vbs_drv_buffer_t *buf) {
     if (!buf) return VBS_DRV_ERR_INVALID_ARG;
-    /* Buffers are mapped persistently at alloc time when
-     * host-visible; nothing to do. */
+     
+
     return buf->host_ptr ? VBS_DRV_OK : VBS_DRV_ERR_NOT_SUPPORTED;
 }
 
 static void alchemist_unmap_buffer(vbs_drv_buffer_t *buf) {
-    (void)buf; /* persistent mapping; unmapped at free time */
+    (void)buf;  
 }
 
 static vbs_drv_status_t alchemist_cpu_begin(vbs_drv_buffer_t *buf,
@@ -761,24 +761,24 @@ static vbs_drv_status_t alchemist_cpu_begin(vbs_drv_buffer_t *buf,
     (void)for_write;
     if (!buf || !buf->vendor || !buf->device || !buf->device->vendor)
         return VBS_DRV_ERR_INVALID_ARG;
-    /* Xe has no CPU_PREP ioctl: sysmem BOs are cache-coherent with
-     * the GPU on x86 (snooped), and VRAM BAR mappings use the
-     * PCI_BARRIER flag at mmap time (digest §7.1). No explicit
-     * coherency step exists to perform. */
+     
+
+
+
     return VBS_DRV_OK;
 }
 
 static void alchemist_cpu_end(vbs_drv_buffer_t *buf) {
-    (void)buf; /* see alchemist_cpu_begin */
+    (void)buf;  
 }
 
-/* ------------------------------------------------------------------ */
-/* Submission + fences — digest §3.3/§3.4                              */
-/* ------------------------------------------------------------------ */
+ 
+ 
+ 
 
-/* Wait for the previous submit (if any) and release its fence. The
- * batch buffer and state BO are single-buffered, so the caller
- * must call this before overwriting either. */
+ 
+
+
 static vbs_drv_status_t alchemist_wait_idle(alchemist_dev_t *id) {
     if (id->last_fence == VBS_DRV_FENCE_NONE) return VBS_DRV_OK;
     vbs_drv_status_t st =
@@ -798,22 +798,22 @@ static vbs_drv_status_t alchemist_submit(vbs_drv_device_t *dev,
     alchemist_dev_t *id = (alchemist_dev_t *)dev->vendor;
     if (id->fd < 0 || id->exec_queue_id == 0 || !id->batchbuf_ptr)
         return VBS_DRV_ERR_NOT_READY;
-    /* Batch buffers must be QWord aligned and a multiple of QWords
-     * in length (digest §4.1, PRM Vol 8 p.15). */
+     
+
     if ((cb->count & 1u) != 0) return VBS_DRV_ERR_INVALID_ARG;
     size_t bytes = cb->count * sizeof(uint32_t);
     if (bytes > VBS_DRV_ALCHEMIST_BATCHBUF_BYTES)
         return VBS_DRV_ERR_INVALID_ARG;
     *fence_out = VBS_DRV_FENCE_NONE;
-    /* The batch buffer is single-buffered: wait for the previous
-     * submit to finish before overwriting it. */
+     
+
     vbs_drv_status_t st = alchemist_wait_idle(id);
     if (st != VBS_DRV_OK) return st;
-    /* Copy the command words into the mapped batch-buffer BO. */
+     
     memcpy(id->batchbuf_ptr, cb->words, bytes);
-    /* Create the signal syncobj, then EXEC (digest §3.3): address
-     * = batch GPU VA, num_batch_buffer = 1 (must match the queue
-     * width), one SYNCOBJ sync with SIGNAL. */
+     
+
+
     uint32_t sync_handle = 0;
     st = vbs_drv_syncobj_create(id->fd, &sync_handle, g_last_error, sizeof(g_last_error));
     if (st != VBS_DRV_OK) return st;
@@ -859,9 +859,9 @@ static void alchemist_fence_free(vbs_drv_device_t *dev, vbs_drv_fence_t fence) {
     vbs_drv_syncobj_destroy(id->fd, (uint32_t)fence);
 }
 
-/* ------------------------------------------------------------------ */
-/* Launch — digest §4.9 + §5                                           */
-/* ------------------------------------------------------------------ */
+ 
+ 
+ 
 
 static vbs_drv_status_t alchemist_launch(vbs_drv_device_t *dev,
                                      const vbs_drv_launch_desc_t *desc) {
@@ -869,11 +869,11 @@ static vbs_drv_status_t alchemist_launch(vbs_drv_device_t *dev,
     alchemist_dev_t *id = (alchemist_dev_t *)dev->vendor;
     if (id->fd < 0 || id->exec_queue_id == 0 || !id->statebo_ptr)
         return VBS_DRV_ERR_NOT_READY;
-    /* The code and constant buffers must belong to this device. */
+     
     vbs_drv_status_t ost = vbs_drv_launch_buffers_on_device(dev, desc);
     if (ost != VBS_DRV_OK) return ost;
-    /* Alchemist-specific launch constraints (the encoder re-checks
-     * them; fail early with the specific reason here). */
+     
+
     if ((desc->code_offset & 0x3fu) != 0) {
         vbs_drv_note_error(g_last_error, sizeof(g_last_error), "launch: code_offset is not 64-byte aligned", 0);
         return VBS_DRV_ERR_INVALID_ARG;
@@ -886,9 +886,9 @@ static vbs_drv_status_t alchemist_launch(vbs_drv_device_t *dev,
         vbs_drv_note_error(g_last_error, sizeof(g_last_error), "launch: barrier count exceeds 7", 0);
         return VBS_DRV_ERR_INVALID_ARG;
     }
-    /* The encoder's size fields are 32-bit; reject buffers that
-     * would truncate (shader code and const buffers are KiBs in
-     * practice — this is a guard, not a real limit). */
+     
+
+
     if (desc->code->alloc_size > UINT32_MAX) {
         vbs_drv_note_error(g_last_error, sizeof(g_last_error), "launch: code buffer too large", 0);
         return VBS_DRV_ERR_INVALID_ARG;
@@ -906,14 +906,14 @@ static vbs_drv_status_t alchemist_launch(vbs_drv_device_t *dev,
             return VBS_DRV_ERR_INVALID_ARG;
         }
     }
-    /* The state BO is single-buffered: wait for the previous
-     * launch before rewriting its binding table + surface states. */
+     
+
     vbs_drv_status_t st = alchemist_wait_idle(id);
     if (st != VBS_DRV_OK) return st;
 
-    /* Write the binding table + surface states into the state BO:
-     * binding table at offset 0, surface state i at surface offset
-     * + i * 64 bytes (digest §5.2/§5.3). */
+     
+
+
     uint32_t *bt = (uint32_t *)((uint8_t *)id->statebo_ptr +
                                 VBS_DRV_ALCHEMIST_STATE_BINDING_TABLE_OFF);
     uint8_t *ss_base = (uint8_t *)id->statebo_ptr +
@@ -957,8 +957,8 @@ static vbs_drv_status_t alchemist_launch(vbs_drv_device_t *dev,
         vbs_drv_cmdbuf_free(&cb);
         return st;
     }
-    /* Synchronous launch: submit, wait for the completion fence,
-     * then free it. */
+     
+
     vbs_drv_fence_t fence = VBS_DRV_FENCE_NONE;
     st = alchemist_submit(dev, &cb, &fence);
     vbs_drv_cmdbuf_free(&cb);
@@ -997,8 +997,8 @@ vbs_drv_status_t vbs_drv_alchemist_register(void) {
     return vbs_drv_register_ops(&g_alchemist_ops);
 }
 
-#else /* VBS_DRV_ALCHEMIST_HAVE_UAPI */
-/* ---- Platform fallback: no Xe UAPI on this platform ---------------- */
+#else  
+ 
 
 static char g_fallback_err[] = "native Alchemist driver needs Linux + Xe DRM";
 
@@ -1008,4 +1008,4 @@ vbs_drv_status_t vbs_drv_alchemist_register(void) {
     return vbs_drv_register_ops(vbs_drv_unavailable_ops("alchemist"));
 }
 
-#endif /* VBS_DRV_ALCHEMIST_HAVE_UAPI */
+#endif  

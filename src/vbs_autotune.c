@@ -1,10 +1,10 @@
-/* vbs_autotune.c — hardware-aware autotune, learned across runs.
- *
- * Detects cores/RAM/backend, picks threads and a memory window,
- * benchmarks the tiny transformer block, and remembers the result
- * in a config file keyed by a hardware fingerprint. A later run on
- * the same hardware reuses the saved config instead of re-tuning.
- */
+ 
+
+
+
+
+
+
 
 #ifndef _GNU_SOURCE
 #define _GNU_SOURCE
@@ -18,10 +18,10 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-/* sysctl.h comes from vbs_port.h on Apple platforms. */
+ 
 
-/* Fill in cores and RAM from the OS. Platform-specific; the caller
- * applies the fallbacks (cores >= 1, RAM >= 1 GiB). */
+ 
+
 static void detect_hardware(int *cores_out, uint64_t *ram_out) {
 #if defined(_WIN32)
     SYSTEM_INFO si;
@@ -65,7 +65,7 @@ int vbs_autotune_detect(vbs_autotune_t *cfg) {
     if (cfg->cores <= 0) cfg->cores = 1;
     if (cfg->ram_bytes == 0) cfg->ram_bytes = 1ULL << 30;
     cfg->threads = cfg->cores;
-    /* Backend comes from the single selection point. */
+     
     strcpy(cfg->backend, vbs_backend_name(vbs_backend_select()));
     size_t win = cfg->ram_bytes / 8 / 1024 / 1024;
     if (win < 64) win = 64;
@@ -121,7 +121,7 @@ int vbs_autotune_run(const char *config_path, vbs_autotune_t *out) {
                cur.fingerprint, old.backend, old.threads, old.window_mib,
                old.score_epochs_per_sec);
         *out = old;
-        return 2; /* reused */
+        return 2;  
     }
     cur.score_epochs_per_sec = vbs_autotune_benchmark();
     FILE *f = fopen(config_path, "w");
@@ -138,5 +138,5 @@ int vbs_autotune_run(const char *config_path, vbs_autotune_t *out) {
            (unsigned long long)(cur.ram_bytes >> 20),
            cur.window_mib, cur.score_epochs_per_sec, cur.fingerprint);
     *out = cur;
-    return 1; /* newly tuned */
+    return 1;  
 }

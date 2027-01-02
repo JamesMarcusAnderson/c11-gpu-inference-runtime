@@ -1,24 +1,24 @@
-/* vbs_backend_test.c — backend self-test (--backend-test).
- *
- * Verifies the backends through the ops table ONLY (no backend
- * internals): alloc/copy, every primitive, linear tiles in both
- * calling conventions (slice-executor staging tile and bridge
- * resident tensor), quantized weight types, selection + CPU
- * fallback, and the kernel-IR path. Reference values are computed
- * HERE with small independent implementations (plain loops, direct
- * formulas, and a from-spec dequantizer) — never by calling the
- * code under test, so a shared bug cannot pass silently. The CPU
- * backend, the GPU kernels, and these references are three
- * independent implementations of the same math; agreement across
- * all three is the evidence.
- *
- * Backends exercised: CPU (always), Basalt (when a device is
- * present), Slate (when an AMD GPU is present). Flint and Onyx get a smoke
- * check only (init/devices/alloc/copy): Flint's dispatch_linear_tile
- * ignores tile offsets/accumulation (a pre-existing limitation, not
- * this phase's to fix) so the strict suite would fail it, and Onyx
- * cannot be verified on this host at all.
- */
+ 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 #include "vbs_backend_test.h"
 #include "vbs_backend.h"
@@ -51,7 +51,7 @@ static void check(bool ok, const char *fmt, ...) {
     printf("\n");
 }
 
-/* Deterministic pseudo-random floats in [-1, 1). */
+ 
 static uint32_t g_rng = 12345u;
 static float rndf(void) {
     g_rng ^= g_rng << 13;
@@ -76,9 +76,9 @@ static bool close_enough(const float *got, const float *want, size_t n,
     return true;
 }
 
-/* ------------------------------------------------------------------ */
-/* Independent reference math (test-local, from the format specs)      */
-/* ------------------------------------------------------------------ */
+ 
+ 
+ 
 
 static void ref_rms_norm(const float *in, const float *w, float *out,
                          size_t n, float eps) {
@@ -106,9 +106,9 @@ static void ref_silu_mul(const float *g, const float *u, float *o, size_t n) {
         o[i] = g[i] / (1.0f + expf(-g[i])) * u[i];
 }
 
-/* From-spec dequantizers (independent re-implementations of the
- * model file block layouts; the CPU backend uses vbs_dequant_block,
- * the GPU kernels use GLSL — three implementations must agree). */
+ 
+
+
 static float ref_f16(uint16_t h) { return vbs_f16_to_f32(h); }
 
 static float ref_block_scale(const uint8_t *b, size_t off) {
@@ -138,10 +138,10 @@ static void ref_deq_q4_1(const uint8_t *b, float *y) {
     }
 }
 
-/* Q4_K sub-block scales for element group j (0..7): the first four
- * groups read their 6-bit scale/min straight from the scale bytes;
- * the last four combine low nibbles from bytes 8..11 with the top
- * two bits stored in bytes 0..7. */
+ 
+
+
+
 static void ref_q4k_scales(const uint8_t *sc, int j, int *s, int *mn) {
     if (j < 4) {
         *s = sc[j] & 63;
@@ -153,8 +153,8 @@ static void ref_q4k_scales(const uint8_t *sc, int j, int *s, int *mn) {
 }
 
 static void ref_deq_q4_k(const uint8_t *b, float *y) {
-    /* Q4_K block: { f16 d; f16 dmin; u8 scales[12]; u8 qs[128] } —
-     * d/dmin come FIRST (unlike Q2_K/Q3_K/Q6_K, where they come last). */
+     
+
     const uint8_t *qs = b + 16, *sc = b + 4;
     float d = ref_block_scale(b, 0), dmn = ref_block_scale(b, 2);
     for (int e = 0; e < 256; e++) {
@@ -188,7 +188,7 @@ static void ref_deq_lns8(const uint8_t *b, float *y) {
     for (int i = 0; i < 32; i++) y[i] = exp2f((float)b[i]) * s;
 }
 
-/* Dequantize one packed row (test-local). */
+ 
 static void ref_deq_row(const uint8_t *packed, vbs_model_type_t type,
                         uint32_t cols, float *out) {
     vbs_block_geometry_t g;
@@ -220,7 +220,7 @@ static void ref_deq_row(const uint8_t *packed, vbs_model_type_t type,
     }
 }
 
-/* Tiny quantizers (test-local) to build packed blocks from floats. */
+ 
 static int clamp_int(int v, int lo, int hi) {
     if (v < lo) return lo;
     if (v > hi) return hi;
@@ -233,8 +233,8 @@ static void ref_quant_q8_0(const float *v, uint8_t *blk) {
     float d = amax / 127.0f;
     uint16_t hb = vbs_f32_to_f16(d);
     memcpy(blk, &hb, 2);
-    /* NOTE: the dequant uses the f16-rounded d, so the reference
-     * dequantizer (which also reads the f16 d) matches exactly. */
+     
+
     for (int i = 0; i < 32; i++) {
         int q = clamp_int((int)roundf(v[i] / (d ? d : 1.0f)), -127, 127);
         blk[2 + i] = (uint8_t)(int8_t)q;
@@ -271,12 +271,12 @@ static void ref_quant_q4_1(const float *v, uint8_t *blk) {
     }
 }
 
-/* Q4_K block with unit scales: every sub-block scale=1, min=0, d=1,
- * so dequantized value == nibble. Nibbles come from `v` rounded to
- * 0..15. */
+ 
+
+
 static void ref_quant_q4_k_unit(const float *v, uint8_t *blk) {
     memset(blk, 0, 144);
-    /* Q4_K block layout: d/dmin first, then scales, then quants. */
+     
     uint8_t *qs = blk + 16, *sc = blk + 4;
     sc[0] = 1; sc[1] = 1; sc[2] = 1; sc[3] = 1;
     sc[8] = 1; sc[9] = 1; sc[10] = 1; sc[11] = 1;
@@ -292,8 +292,8 @@ static void ref_quant_q4_k_unit(const float *v, uint8_t *blk) {
     }
 }
 
-/* Q6_K block with unit scales: every scale=1, d=1, so dequantized
- * value == (6-bit value - 32). Values come from `v` rounded to 0..63. */
+ 
+
 static void ref_quant_q6_k_unit(const float *v, uint8_t *blk) {
     memset(blk, 0, 210);
     int8_t *sc = (int8_t *)(blk + 192);
@@ -315,8 +315,8 @@ static void ref_quant_q6_k_unit(const float *v, uint8_t *blk) {
 }
 
 static void ref_quant_lns8(const float *v, uint8_t *blk) {
-    /* value = 2^q * scale; use scale=1/256 and q = round(log2(v*256)).
-     * Test values are chosen positive for this format. */
+     
+
     float s = 1.0f / 256.0f;
     memcpy(blk + 32, &s, 4);
     for (int i = 0; i < 32; i++) {
@@ -326,8 +326,8 @@ static void ref_quant_lns8(const float *v, uint8_t *blk) {
     }
 }
 
-/* Pack a float matrix (rows x cols) into a packed tensor of `type`.
- * Returns malloc'd bytes (caller frees). */
+ 
+
 static uint8_t *ref_pack_matrix(const float *m, uint32_t rows, uint32_t cols,
                                 vbs_model_type_t type, size_t *out_bytes) {
     vbs_block_geometry_t g;
@@ -365,8 +365,8 @@ static uint8_t *ref_pack_matrix(const float *m, uint32_t rows, uint32_t cols,
     return packed;
 }
 
-/* Reference matvec: dequantize the packed matrix with the
- * test-local dequantizer, then dot in double. */
+ 
+
 static void ref_matvec(const uint8_t *packed, vbs_model_type_t type,
                        const float *x, float *y,
                        uint32_t cols, uint32_t rows,
@@ -418,9 +418,9 @@ static void ref_attention(const float *q, const uint16_t *kc,
     }
 }
 
-/* ------------------------------------------------------------------ */
-/* Per-backend op suite                                                */
-/* ------------------------------------------------------------------ */
+ 
+ 
+ 
 
 static vbs_buffer_t *alloc_or_fail(const vbs_backend_ops_t *ops,
                                    vbs_device_t *dev, size_t bytes,
@@ -430,8 +430,8 @@ static vbs_buffer_t *alloc_or_fail(const vbs_backend_ops_t *ops,
     return b;
 }
 
-/* Dispatch one primitive and read the output back. Returns false on
- * any failure (dispatch or readback). */
+ 
+
 static bool run_prim(const vbs_backend_ops_t *ops, vbs_device_t *dev,
                      void *pipe, const vbs_arg_t *args, size_t n_args,
                      size_t grid_x, size_t block_x,
@@ -442,16 +442,16 @@ static bool run_prim(const vbs_backend_ops_t *ops, vbs_device_t *dev,
     return ops->copy_to_host(out_host, out_buf, out_bytes);
 }
 
-/* Copy host data into a device buffer (no-op when the buffer is
- * NULL, so the caller can fold the check into one `ok` flag). */
+ 
+
 static void upload(const vbs_backend_ops_t *ops, vbs_buffer_t *b,
                    const void *host, size_t bytes) {
     if (b) ops->copy_to_device(b, host, bytes);
 }
 
-/* Store one (k, v) pair into the KV cache at (layer, pos) through
- * the backend's CACHE pipeline. bk/bv must already hold the data
- * (uploaded by the caller); bkc/bvc are the cache buffers. */
+ 
+
+
 static bool store_cache(const vbs_backend_ops_t *ops, vbs_device_t *dev,
                         void *pipe, vbs_buffer_t *bk, vbs_buffer_t *bv,
                         vbs_buffer_t *bkc, vbs_buffer_t *bvc,
@@ -466,8 +466,8 @@ static bool store_cache(const vbs_backend_ops_t *ops, vbs_device_t *dev,
     return ops->dispatch_primitive(dev, pipe, args, 8, (kv_dim + 255) / 256, 256);
 }
 
-/* Free several heap pointers at once; NULL entries are fine
- * (free(NULL) is a no-op). */
+ 
+
 static void free_all(void **ptrs, size_t n) {
     for (size_t i = 0; i < n; i++) free(ptrs[i]);
 }
@@ -485,7 +485,7 @@ static void test_one_backend(const char *label, const vbs_backend_ops_t *ops) {
     }
     char err[256];
 
-    /* --- alloc / copy roundtrip --- */
+     
     {
         size_t n = 1024 * 1024;
         uint8_t *src = (uint8_t *)malloc(n);
@@ -500,7 +500,7 @@ static void test_one_backend(const char *label, const vbs_backend_ops_t *ops) {
         free(dst);
     }
 
-    /* --- elementwise add (n not a multiple of 256) --- */
+     
     {
         uint32_t n = 1000;
         float *a = malloc(n * 4), *b = malloc(n * 4);
@@ -533,7 +533,7 @@ static void test_one_backend(const char *label, const vbs_backend_ops_t *ops) {
         free(a); free(b); free(want); free(got);
     }
 
-    /* --- silu_mul --- */
+     
     {
         uint32_t n = 777;
         float *g = malloc(n * 4), *u = malloc(n * 4);
@@ -563,7 +563,7 @@ static void test_one_backend(const char *label, const vbs_backend_ops_t *ops) {
         free(g); free(u); free(want); free(got);
     }
 
-    /* --- rms_norm --- */
+     
     {
         uint32_t dim = 384;
         float eps = 1e-5f;
@@ -596,7 +596,7 @@ static void test_one_backend(const char *label, const vbs_backend_ops_t *ops) {
         free(in); free(w); free(want); free(got);
     }
 
-    /* --- rope, two thetas (theta must be honored, not fixed) --- */
+     
     for (int ti = 0; ti < 2; ti++) {
         float theta = ti == 0 ? 10000.0f : 500000.0f;
         uint32_t pos = 7, hd = 64, nh = 4;
@@ -623,7 +623,7 @@ static void test_one_backend(const char *label, const vbs_backend_ops_t *ops) {
         free(x); free(want); free(got);
     }
 
-    /* --- embedding, all supported types --- */
+     
     {
         struct { vbs_model_type_t type; const char *name; float tol; } ets[] = {
             { VBS_MODEL_TYPE_F32, "F32", 1e-6f },
@@ -637,8 +637,8 @@ static void test_one_backend(const char *label, const vbs_backend_ops_t *ops) {
         uint32_t dim = 256, vocab = 8, token = 3;
         for (size_t ti = 0; ti < sizeof(ets) / sizeof(ets[0]); ti++) {
             float *table = malloc((size_t)vocab * dim * 4);
-            /* Q4_K/Q6_K unit-scale blocks only represent 0..15 / 0..63
-             * integers; keep test values in range for those types. */
+             
+
             float vmax = (ets[ti].type == VBS_MODEL_TYPE_Q4_K) ? 15.0f
                        : (ets[ti].type == VBS_MODEL_TYPE_Q6_K) ? 63.0f : 1.0f;
             float vmin = (ets[ti].type == VBS_MODEL_TYPE_Q4_K ||
@@ -657,9 +657,9 @@ static void test_one_backend(const char *label, const vbs_backend_ops_t *ops) {
             void *pipe = ops->compile_embed_pipeline(dev, ets[ti].type, err, sizeof(err));
             bool ok = packed && bw && bo && pipe;
             if (!pipe) {
-                /* A refusal is only acceptable for types the backend
-                 * documents as unsupported; all 7 here are supported
-                 * by CPU and Basalt. */
+                 
+
+
                 ok = false;
             }
             if (ok) {
@@ -679,7 +679,7 @@ static void test_one_backend(const char *label, const vbs_backend_ops_t *ops) {
         }
     }
 
-    /* --- kv cache store + attention roundtrip --- */
+     
     {
         uint32_t n_layers = 2, max_ctx = 16, nkh = 2, hd = 32;
         uint32_t kv_dim = nkh * hd;
@@ -713,18 +713,18 @@ static void test_one_backend(const char *label, const vbs_backend_ops_t *ops) {
         }
         check(ok, "%s: kv_cache_store layer=1 pos=5", label);
 
-        /* Attention over the stored prefix (positions 0..5): fill the
-         * cache for positions 0..4 with a second store each, then run
-         * GQA attention and compare against the reference. */
+         
+
+
         if (ok) {
             uint32_t nqh = 4;
             float *q = malloc((size_t)nqh * hd * 4);
             float *want = malloc((size_t)nqh * hd * 4);
             float *got = malloc((size_t)nqh * hd * 4);
             for (uint32_t i = 0; i < nqh * hd; i++) q[i] = rndf();
-            /* Store positions 0..4 the same way (host-side reference
-             * cache is built by storing through the backend each
-             * time, then read back once). */
+             
+
+
             for (uint32_t pp = 0; pp < 5 && ok; pp++) {
                 float *kk = malloc(kv_dim * 4), *vv = malloc(kv_dim * 4);
                 for (uint32_t i = 0; i < kv_dim; i++) { kk[i] = rndf(); vv[i] = rndf(); }
@@ -785,7 +785,7 @@ static void test_one_backend(const char *label, const vbs_backend_ops_t *ops) {
         free(vc_got);
     }
 
-    /* --- linear tiles, all supported types, both conventions --- */
+     
     {
         struct { vbs_model_type_t type; const char *name; float tol; } lts[] = {
             { VBS_MODEL_TYPE_F32, "F32", 1e-4f },
@@ -818,7 +818,7 @@ static void test_one_backend(const char *label, const vbs_backend_ops_t *ops) {
 
             void *pipe = ops->compile_linear_pipeline(dev, lts[ti].type, err, sizeof(err));
             bool ok = packed && pipe;
-            /* Convention A (bridge): resident tensor, ws=NULL. */
+             
             vbs_buffer_t *bw = NULL, *bx = NULL, *by = NULL;
             if (ok) {
                 bw = alloc_or_fail(ops, dev, packed_bytes, "linear w");
@@ -842,9 +842,9 @@ static void test_one_backend(const char *label, const vbs_backend_ops_t *ops) {
             if (bx) ops->free_buffer(bx);
             if (by) ops->free_buffer(by);
 
-            /* Convention B (slice executor): staging tile + priv.
-             * Runs even if convention A failed, so both paths are
-             * always reported. */
+             
+
+
             {
                 bool ok_b = pipe != NULL;
                 vbs_buffer_t *stage = alloc_or_fail(ops, dev, packed_bytes, "linear stage");
@@ -853,8 +853,8 @@ static void test_one_backend(const char *label, const vbs_backend_ops_t *ops) {
                 by = alloc_or_fail(ops, dev, rows * 4, "linear y2");
                 ok_b = ok_b && stage && priv && bx && by;
                 if (ok_b) {
-                    /* The slice executor writes the tile into the
-                     * stage buffer's host_ptr. */
+                     
+
                     memcpy(stage->host_ptr, packed, packed_bytes);
                     upload(ops, bx, x, cols * 4);
                     ok_b = ops->dispatch_linear_tile(dev, pipe, priv, stage,
@@ -876,10 +876,10 @@ static void test_one_backend(const char *label, const vbs_backend_ops_t *ops) {
         }
     }
 
-    /* --- linear tile: offsets + accumulation (two column tiles) --- */
+     
     {
-        /* Full tensor 4x256 F32; tile 1 covers cols 0..127 (fresh),
-         * tile 2 covers cols 128..255 (accumulate). */
+         
+
         uint32_t rows = 4, cols = 256, half = 128;
         float *mat = malloc((size_t)rows * cols * 4);
         float *x = malloc(cols * 4);
@@ -887,7 +887,7 @@ static void test_one_backend(const char *label, const vbs_backend_ops_t *ops) {
         for (uint32_t i = 0; i < cols; i++) x[i] = rndf();
         float *want = malloc(rows * 4), *got = malloc(rows * 4);
         memset(want, 0, rows * 4);
-        /* Reference: full dot in double. */
+         
         for (uint32_t r = 0; r < rows; r++) {
             double s = 0.0;
             for (uint32_t c = 0; c < cols; c++)
@@ -904,7 +904,7 @@ static void test_one_backend(const char *label, const vbs_backend_ops_t *ops) {
         }
         if (ok) upload(ops, bx, x, cols * 4);
         for (int tile = 0; tile < 2 && ok; tile++) {
-            /* Build the packed column tile (rows x half). */
+             
             float *tilemat = malloc((size_t)rows * half * 4);
             for (uint32_t r = 0; r < rows; r++)
                 memcpy(tilemat + (size_t)r * half,
@@ -938,11 +938,11 @@ static void test_one_backend(const char *label, const vbs_backend_ops_t *ops) {
         free(got);
     }
 
-    /* --- refusal checks: unsupported types must fail loudly --- */
+     
     {
         void *p = ops->compile_linear_pipeline(dev, VBS_MODEL_TYPE_Q8_K, err, sizeof(err));
-        /* Q8_K has no dequant path in the repo at all (vbs_dequant_block
-         * returns 0), so every honest backend refuses it. */
+         
+
         check(p == NULL, "%s: linear Q8_K refused (no dequant path)", label);
         if (strcmp(label, "Basalt") == 0) {
             p = ops->compile_linear_pipeline(dev, VBS_MODEL_TYPE_Q5_K, err, sizeof(err));
@@ -953,9 +953,9 @@ static void test_one_backend(const char *label, const vbs_backend_ops_t *ops) {
     }
 }
 
-/* ------------------------------------------------------------------ */
-/* Timings (measured, not claimed)                                     */
-/* ------------------------------------------------------------------ */
+ 
+ 
+ 
 
 static void time_linear(const char *label, const vbs_backend_ops_t *ops) {
     if (!ops->init || !ops->init()) return;
@@ -979,7 +979,7 @@ static void time_linear(const char *label, const vbs_backend_ops_t *ops) {
     }
     upload(ops, bw, packed, packed_bytes);
     upload(ops, bx, x, cols * 4);
-    /* Warmup + 20 timed dispatches. */
+     
     ops->dispatch_linear_tile(dev, pipe, bw, NULL, 0, bx, by, cols, rows, 0, 0, false);
     ops->synchronize_device(dev);
     double t0 = vbs_now_sec();
@@ -1000,13 +1000,13 @@ out:
     free(packed);
 }
 
-/* ------------------------------------------------------------------ */
-/* Kernel-IR checks                                                    */
-/* ------------------------------------------------------------------ */
+ 
+ 
+ 
 
 static void test_emit_validate(void) {
     printf("== Emitter checks ==\n");
-    /* Emitter path: source -> kernel IR -> structural validation. */
+     
     {
         const char *src = "float add_one(float x) { return x + 1.0; }";
         uint32_t words[512];
@@ -1019,7 +1019,7 @@ static void test_emit_validate(void) {
         check(ok, "spirv_emit: source->SPIR-V validates (%zu words)", n_words);
         if (rc != 0) printf("      emitter error: %s\n", err);
     }
-    /* Every precompiled kernel blob validates structurally. */
+     
     {
         struct { const char *name; const uint32_t *w; size_t n; } blobs[] = {
             { "add", vbs_kernel_add, vbs_kernel_add_words },
@@ -1055,7 +1055,7 @@ static void test_emit_validate(void) {
         check(bad == 0, "vbs_kernel_validate: all %zu precompiled blobs valid",
               sizeof(blobs) / sizeof(blobs[0]));
     }
-    /* Other emitters: compile smoke test (wired, not half-wired). */
+     
     {
         const char *src = "float add_one(float x) { return x + 1.0; }";
         char out[8192], err[256];
@@ -1071,9 +1071,9 @@ static void test_emit_validate(void) {
         bool gcn_ok = rc_gcn == 0 &&
                       gcn_validate(words, n_words, err, sizeof(err)) == 0;
         check(gcn_ok, "gcn_emit: source->GCN validates");
-        /* Native compile: reports availability, never fails the suite
-         * either way (vbs_compile returns -1 until the native
-         * emitters are written). */
+         
+
+
         void *fn = NULL;
         size_t sz = 0;
         int rc_nat = vbs_compile(src, strlen(src), &fn, &sz, err, sizeof(err));
@@ -1081,11 +1081,11 @@ static void test_emit_validate(void) {
                rc_nat == 0 ? "available" : "unavailable (native emitters pending)");
         (void)rc_nat;
     }
-    /* PTX FOR loops: the condition must gate the loop. The emitted
-     * text needs a setp comparison and FOR_END as a branch target —
-     * the original emitter branched back to the body
-     * unconditionally, FOR_END was unreachable, and the loop could
-     * never exit. */
+     
+
+
+
+
     {
         const char *src =
             "float sum_to(float x) { float s = 0.0;"
@@ -1103,15 +1103,15 @@ static void test_emit_validate(void) {
     }
 }
 
-/* ------------------------------------------------------------------ */
-/* Selection + fallback checks                                         */
-/* ------------------------------------------------------------------ */
+ 
+ 
+ 
 
 static void test_selection(void) {
     printf("== selection / fallback checks ==\n");
-    /* Probe every backend's init: the init call is the left operand
-     * so it always runs (no short-circuit — each init loads its
-     * driver and enumerates devices). */
+     
+
+
     bool any_gpu = g_vbs_basalt_backend.init();
     any_gpu = g_vbs_flint_backend.init() || any_gpu;
     any_gpu = g_vbs_slate_backend.init() || any_gpu;
@@ -1126,7 +1126,7 @@ static void test_selection(void) {
     } else {
         printf("  [info] GPU present -> selected %s\n", vbs_backend_name(sel));
     }
-    /* Explicit preference is honored. */
+     
     vbs_setenv("VBS_BACKEND", "cpu");
     const vbs_backend_ops_t *cpu_sel = vbs_backend_select();
     check(vbs_backend_is_cpu(cpu_sel), "VBS_BACKEND=cpu selects CPU");
@@ -1134,15 +1134,15 @@ static void test_selection(void) {
     const vbs_backend_ops_t *bogus = vbs_backend_select();
     check(bogus != NULL, "VBS_BACKEND=bogus falls through to auto-detect");
     vbs_unsetenv("VBS_BACKEND");
-    /* CPU backend always initializes, even with no GPU anywhere. */
+     
     check(g_vbs_cpu_backend.init(), "CPU backend init always succeeds");
     check(g_vbs_cpu_backend.get_device_count() == 1,
           "CPU backend reports exactly 1 device");
 }
 
-/* ------------------------------------------------------------------ */
-/* Entry point                                                         */
-/* ------------------------------------------------------------------ */
+ 
+ 
+ 
 
 int vbs_backend_selftest(void) {
     printf("=== Backend self-test ===\n");
@@ -1150,7 +1150,7 @@ int vbs_backend_selftest(void) {
     test_one_backend("CPU", &g_vbs_cpu_backend);
     test_one_backend("Basalt", &g_vbs_basalt_backend);
     test_one_backend("Slate", &g_vbs_slate_backend);
-    /* Flint / Onyx: smoke only (see file header). */
+     
     if (g_vbs_flint_backend.init()) {
         vbs_device_t *dev = g_vbs_flint_backend.get_device(0);
         check(dev != NULL, "Flint smoke: device 0 present");

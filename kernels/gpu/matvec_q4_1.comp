@@ -1,7 +1,7 @@
-// matvec_q4_1.comp — y[row] = dot(w[row, :], x[...]) with Q4_1
-// weights, unpacked on the fly. Block (20 bytes): half scale,
-// half offset, 16 nibble bytes. Each lane takes one element per block.
-// Bindings: 0=w (u32 words over packed bytes), 1=x (f32), 2=y (f32).
+ 
+ 
+ 
+ 
 #version 450
 #extension GL_GOOGLE_include_directive : enable
 layout(set = 0, binding = 0) readonly buffer W { uint w_words[]; };

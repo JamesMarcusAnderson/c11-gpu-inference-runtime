@@ -1,32 +1,32 @@
-/* vbs_backend_native.c — engine backend for Verum's own GPU drivers.
- *
- * Wires the native driver framework (src/driver/vbs_drv.h) behind
- * the engine's canonical backend interface (include/vbs_backend.h).
- * The Turing, RDNA 2, and Alchemist drivers are registered at init (the
- * Alchemist ops are also auto-registered by the framework on first
- * probe; registration is idempotent, so both paths are safe).
- *
- * What works today (on a machine with a supported GPU):
- *   - probe + init + device enumeration,
- *   - buffer alloc/free and host<->device copies (real GEM buffers,
- *     real VRAM/GART, real CPU mappings),
- *   - synchronize (waits for outstanding work).
- *
- * What fails cleanly (never silently succeeds):
- *   - pipeline compilation: there are no SASS kernels yet. Shader
- *     production is a separate workstream (the shader worker derives
- *     SASS encodings from ptxas/nvdisasm per the spec digest §5.4);
- *     until a kernel exists for an op, compile_*_pipeline returns
- *     NULL with a clear error message, and dispatch_* returns false.
- *     The engine falls through to the Basalt or CPU backend for
- *     those ops.
- *   - init on a machine with no supported GPU: returns false with a
- *     clear reason, and the engine falls back to CPU.
- *
- * Device type: VBS_BACKEND_NATIVE. The engine never branches on
- * device->type (verified: only backends assign it), so the value
- * is display-only.
- */
+ 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 #include "vbs_backend.h"
 #include "vbs_drv.h"
@@ -51,9 +51,9 @@ const char *vbs_native_last_error(void) {
     return g_native_err;
 }
 
-/* ------------------------------------------------------------------ */
-/* Lifecycle                                                           */
-/* ------------------------------------------------------------------ */
+ 
+ 
+ 
 
 static bool native_init(void) {
     if (g_native_ready) return true;
@@ -82,8 +82,8 @@ static bool native_init(void) {
     vbs_drv_device_t *dev = NULL;
     vbs_drv_status_t open_st = vbs_drv_open(0, &dev);
     if (open_st != VBS_DRV_OK || !dev) {
-        /* The failing device may belong to either vendor; report
-         * whichever vendor recorded a detailed error. */
+         
+
         const char *terr = vbs_drv_turing_last_error();
         const char *aerr = vbs_drv_rdna2_last_error();
         if (terr[0] != '\0' && aerr[0] != '\0') {
@@ -133,13 +133,13 @@ static vbs_device_t *native_get_device(size_t index) {
     return &g_native_device;
 }
 
-/* ------------------------------------------------------------------ */
-/* Buffers                                                             */
-/* ------------------------------------------------------------------ */
+ 
+ 
+ 
 
 static vbs_buffer_t *native_alloc_buffer(vbs_device_t *dev, size_t bytes,
                                          bool shared) {
-    (void)shared; /* every native buffer is host-visible by construction */
+    (void)shared;  
     if (!g_native_ready || !dev || dev != &g_native_device || bytes == 0)
         return NULL;
     vbs_drv_buffer_t *db = NULL;
@@ -185,10 +185,10 @@ static bool native_copy_to_host(void *dst, const vbs_buffer_t *src,
                                 bytes) == VBS_DRV_OK;
 }
 
-/* ------------------------------------------------------------------ */
-/* Pipelines — no SASS kernels exist yet, so compilation fails         */
-/* cleanly with a clear error. See the file header.                    */
-/* ------------------------------------------------------------------ */
+ 
+ 
+ 
+ 
 
 static const char *op_kind_name(vbs_op_kind_t kind) {
     switch (kind) {
@@ -247,9 +247,9 @@ static void *native_compile_primitive_pipeline(vbs_device_t *dev,
     return NULL;
 }
 
-/* ------------------------------------------------------------------ */
-/* Dispatch — unreachable while compilation fails, but guarded anyway  */
-/* ------------------------------------------------------------------ */
+ 
+ 
+ 
 
 static bool native_dispatch_linear_tile(
     vbs_device_t *dev, void *pipeline,
@@ -261,8 +261,8 @@ static bool native_dispatch_linear_tile(
     (void)dev; (void)pipeline; (void)weight_private; (void)weight_stage;
     (void)copied_bytes; (void)input; (void)output; (void)cols; (void)rows;
     (void)col_offset; (void)row_offset; (void)accumulate;
-    /* No pipeline can exist (compilation fails cleanly), so there is
-     * nothing to dispatch. Return false, never silently succeed. */
+     
+
     return false;
 }
 
@@ -279,9 +279,9 @@ static void native_synchronize_device(vbs_device_t *dev) {
     vbs_drv_synchronize(g_native_dev);
 }
 
-/* ------------------------------------------------------------------ */
-/* Ops table                                                           */
-/* ------------------------------------------------------------------ */
+ 
+ 
+ 
 
 const vbs_backend_ops_t g_vbs_native_backend = {
     .init = native_init,

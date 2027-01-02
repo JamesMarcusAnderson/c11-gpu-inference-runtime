@@ -1,15 +1,15 @@
-/* vbs_slice_executor.c — bounded-window linear execution.
- *
- * A linear layer's weights may be far larger than the memory window,
- * so run_linear walks the weight matrix in column-major tiles: each
- * tile is read from the model file into a staging window and
- * dispatched, with partial results accumulated into the output
- * (every tile after the first adds into the output instead of
- * overwriting it). Tile columns are always a whole number of
- * quantization blocks, and tile sizes are clamped to what the
- * window and the 32-bit dispatch indices can hold. Two staging /
- * private window pairs alternate between tiles.
- */
+ 
+
+
+
+
+
+
+
+
+
+
+
 
 #include "vbs_slice_executor.h"
 #include <stdio.h>
@@ -79,8 +79,8 @@ bool vbs_slice_executor_run_linear(
         return false;
     }
 
-    /* Widest column slice that fits the window, in whole quant
-     * blocks, capped by the 32-bit dispatch range and the tensor. */
+     
+
     uint64_t col_quantum = g.elements_per_block;
     uint64_t max_cols = max_u64(col_quantum,
                                 (max_blocks / max_u64((uint64_t)1, t->rows)) *

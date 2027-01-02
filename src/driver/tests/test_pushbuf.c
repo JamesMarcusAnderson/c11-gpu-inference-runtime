@@ -1,15 +1,15 @@
-/* test_pushbuf.c — pushbuffer encoding tests.
- *
- * Checks the NV4 (old) command-format header words and the full
- * launch sequence against the values computed from digest §3.3
- * (S6 hw/fifo/dma-pusher.rst) and §3.5 (S1 clc5c0.h).
- *
- * Header math (digest §3.3 bit-string
- * 000CCCCCCCCCCC00SSSMMMMMMMMMMM00):
- *   increasing     = (count << 18) | (subchan << 13) | (method >> 2)
- *   non-increasing = 0x40000000 | (count << 18) | (subchan << 13)
- *                    | (method >> 2)
- */
+ 
+
+
+
+
+
+
+
+
+
+
+
 
 #include <stdint.h>
 
@@ -17,20 +17,20 @@
 #include "vbs_drv_turing.h"
 
 static void test_headers(void) {
-    /* SEND_PCAS_A 0x02b4, subchannel 0, count 1. */
+     
     CHECK_EQ_U32(vbs_drv_turing_pb_hdr_incr(0, 0x02b4, 1), 0x000400ADu,
                  "incr header: SEND_PCAS_A, sub 0, count 1");
-    /* LOAD_INLINE_QMD_DATA 0x0320, subchannel 1, count 64,
-     * non-increasing. */
+     
+
     CHECK_EQ_U32(vbs_drv_turing_pb_hdr_nonincr(1, 0x0320, 64), 0x410020C8u,
                  "nonincr header: LOAD_INLINE_QMD_DATA, sub 1, count 64");
-    /* Same, increasing. */
+     
     CHECK_EQ_U32(vbs_drv_turing_pb_hdr_incr(0, 0x0320, 64), 0x010000C8u,
                  "incr header: LOAD_INLINE_QMD_DATA, sub 0, count 64");
-    /* SET_REPORT_SEMAPHORE_A 0x1b00, subchannel 0, count 4. */
+     
     CHECK_EQ_U32(vbs_drv_turing_pb_hdr_incr(0, 0x1b00, 4), 0x001006C0u,
                  "incr header: SET_REPORT_SEMAPHORE_A, count 4");
-    /* Max count (11-bit field): 2047. */
+     
     CHECK_EQ_U32(vbs_drv_turing_pb_hdr_incr(7, 0x0100, 2047), 0x1FFCE040u,
                  "incr header: max count, sub 7, NO_OPERATION");
 }
@@ -45,7 +45,7 @@ static void test_method_emitters(void) {
     CHECK_EQ_U32(cb.words[0], 0x000400ADu, "method1 header word");
     CHECK_EQ_U32(cb.words[1], 0x01000010u, "method1 payload word");
 
-    /* Validation. */
+     
     CHECK(vbs_drv_turing_pb_emit_method1(&cb, 8, 0x02b4, 0) ==
               VBS_DRV_ERR_INVALID_ARG,
           "emit_method1 rejects subchannel 8");
@@ -66,7 +66,7 @@ static void test_method_emitters(void) {
               VBS_DRV_ERR_INVALID_ARG,
           "emit_methods rejects a run past the method space");
 
-    /* Report semaphore: one increasing command, 4 payload words. */
+     
     vbs_drv_cmdbuf_reset(&cb);
     CHECK(vbs_drv_turing_pb_emit_report_semaphore(&cb, 0, 0x300000000ULL,
                                                   0xC0FFEE, 0x12345678) ==
@@ -79,7 +79,7 @@ static void test_method_emitters(void) {
     CHECK_EQ_U32(cb.words[3], 0x00C0FFEEu, "semaphore payload");
     CHECK_EQ_U32(cb.words[4], 0x12345678u, "semaphore control");
 
-    /* Overflow: a 2-word cmdbuf cannot hold a method1 + a nop. */
+     
     vbs_drv_cmdbuf_t small;
     CHECK(vbs_drv_cmdbuf_init(&small, 2) == VBS_DRV_OK, "small cmdbuf init");
     CHECK(vbs_drv_turing_pb_emit_method1(&small, 0, 0x0100, 0) ==
@@ -93,12 +93,12 @@ static void test_method_emitters(void) {
 }
 
 static void test_launch_sequence(void) {
-    /* A QMD with a recognizable pattern: word i = 0xA5000000 | i. */
+     
     vbs_drv_turing_qmd_t qmd;
     for (unsigned i = 0; i < VBS_DRV_TURING_QMD_WORDS; i++)
         qmd.w[i] = 0xA5000000u | i;
 
-    /* QMD VA 0x100001000 (4 GiB + 4 KiB): >> 8 = 0x01000010. */
+     
     uint64_t qmd_va = 0x100001000ULL;
 
     vbs_drv_cmdbuf_t cb;
@@ -107,8 +107,8 @@ static void test_launch_sequence(void) {
     CHECK(vbs_drv_turing_pb_emit_launch_sequence(&cb, 0, qmd_va, &qmd) ==
               VBS_DRV_OK,
           "emit_launch_sequence succeeds");
-    /* 2+2 (inline addr A/B) + 1+64 (QMD words) + 2 (invalidate) +
-     * 2+2+2 (SEND_PCAS_A/B + launch) = 77 words. */
+     
+
     CHECK(cb.count == 77, "launch sequence is 77 words");
 
     CHECK_EQ_U32(cb.words[0], 0x000400C6u,
@@ -147,8 +147,8 @@ static void test_launch_sequence(void) {
                  "word 76: SEND_SIGNALING_PCAS_B payload (launch = 3)");
     vbs_drv_cmdbuf_free(&cb);
 
-    /* The QMD must live below 2^40 (SEND_PCAS_A carries only the
-     * low 32 bits of the >>8-shifted address). */
+     
+
     CHECK(vbs_drv_cmdbuf_init(&cb, 128) == VBS_DRV_OK,
           "second launch cmdbuf init");
     CHECK(vbs_drv_turing_pb_emit_launch(&cb, 0, 1ULL << 40) ==

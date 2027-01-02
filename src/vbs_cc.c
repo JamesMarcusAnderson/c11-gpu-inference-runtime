@@ -1,11 +1,11 @@
-/* vbs_cc.c — system-compiler invocation (fork/exec, no shell).
- *
- * Compiles one C source file into a shared object by spawning the
- * system compiler directly (fork/execvp, argv array — no shell, so
- * no quoting or injection surface). The compiler's stderr is piped
- * back to the caller; stdout goes to /dev/null. The parent drains
- * the pipe fully so a chatty compiler can never block on a full
- * pipe, then waits for the child and reports its exit status. */
+ 
+
+
+
+
+
+
+
 
 #include "vbs_cc.h"
 #include <stdio.h>
@@ -23,9 +23,9 @@ const char *vbs_cc_default(void) {
 }
 
 #if defined(_WIN32)
-/* Windows has no fork/exec: compiling a candidate .so needs a Windows
- * supervisor (CreateProcess) that does not exist yet. The loop and the
- * fuser fail gracefully with this message instead of crashing. */
+ 
+
+
 int vbs_cc_compile_so(const char *cc, const char *src, const char *so,
                       const char *const *extra_argv, size_t n_extra,
                       char *err_out, size_t err_cap) {
@@ -41,8 +41,8 @@ int vbs_cc_compile_so(const char *cc, const char *src, const char *so,
 }
 #else
 
-/* Drain a pipe into nowhere (used after the error buffer is full, so
- * the child never blocks on a full pipe). */
+ 
+
 static void drain_pipe(int fd) {
     char scratch[4096];
     while (read(fd, scratch, sizeof(scratch)) > 0) { }
@@ -67,7 +67,7 @@ int vbs_cc_compile_so(const char *cc, const char *src, const char *so,
         return -1;
     }
     if (pid == 0) {
-        /* Child: stderr -> pipe, stdout -> /dev/null. */
+         
         dup2(pipefd[1], STDERR_FILENO);
         close(pipefd[0]);
         close(pipefd[1]);
@@ -88,7 +88,7 @@ int vbs_cc_compile_so(const char *cc, const char *src, const char *so,
         argv[k++] = src;
         for (size_t i = 0; i < n_extra; i++) argv[k++] = extra_argv[i];
         argv[k] = NULL;
-        /* execvp needs char *const *; our strings are never modified. */
+         
         execvp(cc, (char *const *)argv);
         _exit(127);
     }
@@ -119,4 +119,4 @@ int vbs_cc_compile_so(const char *cc, const char *src, const char *so,
         snprintf(err_out, err_cap, "compiler killed by signal %d", WTERMSIG(status));
     return -1;
 }
-#endif /* _WIN32 */
+#endif  

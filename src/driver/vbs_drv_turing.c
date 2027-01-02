@@ -1,26 +1,26 @@
-/* vbs_drv_turing.c — Turing driver: Nouveau DRM userspace layer.
- *
- * Talks to the GPU through the Nouveau DRM UAPI (/dev/dri/renderD*)
- * only. The kernel owns bring-up, firmware, channels, page tables,
- * and VRAM management; this layer owns the userspace side (digest
- * §8): open the render node, VM_INIT, channel alloc with the compute
- * subchannel, GEM buffers + VM_BIND, pushbuffer construction (via
- * the encoder), EXEC submission, syncobj waits.
- *
- * All ioctl numbers, struct fields, and domain bits come from the
- * spec digest §2 (source S7, include/uapi/drm/nouveau_drm.h) and are
- * come from the system UAPI header <drm/nouveau_drm.h> — included,
- * never vendored.
- *
- * Platform: Linux only. On any other platform (or a Linux system
- * without the Nouveau UAPI headers) this file compiles to the
- * framework's fallback ops table that reports "no device", so the top-level build keeps
- * working on macOS / Windows / MSVC.
- *
- * Originality: written from the digest's documented facts. The code
- * is our own — nothing here comes from Nouveau, Mesa, libdrm, or any
- * other implementation.
- */
+ 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 #include "vbs_drv_turing.h"
 
@@ -28,9 +28,9 @@
 #include <stdlib.h>
 #include <string.h>
 
-/* ------------------------------------------------------------------ */
-/* Platform gate                                                       */
-/* ------------------------------------------------------------------ */
+ 
+ 
+ 
 
 #if defined(__linux__)
 #  if defined(__has_include)
@@ -43,7 +43,7 @@
 #endif
 
 #ifdef VBS_DRV_TURING_HAVE_UAPI
-/* ---- Real implementation: Linux + Nouveau DRM UAPI ---------------- */
+ 
 
 #include <errno.h>
 #include <fcntl.h>
@@ -53,44 +53,44 @@
 #include <drm/drm.h>
 #include <drm/nouveau_drm.h>
 
-/* Last detailed failure message (single-threaded use, like the rest
- * of v1). */
+ 
+
 static char g_last_error[256];
 
 const char *vbs_drv_turing_last_error(void) { return g_last_error; }
 
-/* ------------------------------------------------------------------ */
-/* Constants                                                           */
-/* ------------------------------------------------------------------ */
+ 
+ 
+ 
 
-/* First render node is renderD128 (digest §2.1; S7 drm-uapi.rst).
- * Scan 16 nodes; a machine with more GPUs than that is out of scope. */
+ 
+
 #define VBS_DRV_TURING_FIRST_RENDER_NODE 128
 #define VBS_DRV_TURING_MAX_RENDER_NODES  16
 
-/* VA-space split (a driver choice, not a hardware fact): the kernel
- * manages the low 4 GiB; the userspace driver manages the rest of
- * the 47-bit GPU VA space (digest §1 MMU width; §2.4 VM_INIT split). */
+ 
+
+
 #define VBS_DRV_TURING_KERNEL_VA_SIZE (1ULL << 32)
 #define VBS_DRV_TURING_UMD_VA_BASE    (1ULL << 32)
 #define VBS_DRV_TURING_UMD_VA_SIZE \
     ((1ULL << VBS_DRV_TURING_VA_BITS) - VBS_DRV_TURING_UMD_VA_BASE)
 
-/* Pushbuffer / QMD persistent buffers (created at open). */
+ 
 #define VBS_DRV_TURING_PUSHBUF_BYTES (64u * 1024u)
 #define VBS_DRV_TURING_QMD_BUF_BYTES 4096u
 
-/* Launch completion timeout: a single kernel launch that runs over
- * a minute is treated as hung rather than hanging the engine
- * forever. */
+ 
+
+
 #define VBS_DRV_TURING_LAUNCH_TIMEOUT_MS 60000u
 
-/* Subchannel the compute class is bound to (0..7; digest §3.2). */
+ 
 #define VBS_DRV_TURING_COMPUTE_SUBCHAN 0u
 
-/* ------------------------------------------------------------------ */
-/* Turing PCI device ids — digest §1, S9 "Compatible GPUs"            */
-/* ------------------------------------------------------------------ */
+ 
+ 
+ 
 
 typedef struct {
     uint16_t pci_device_id;
@@ -101,7 +101,7 @@ static const turing_pci_entry_t g_turing_pci_ids[] = {
     { 0x1E02, "TITAN RTX" },
     { 0x1E04, "GeForce RTX 2080 Ti" },
     { 0x1E07, "GeForce RTX 2080 Ti" },
-    { 0x1E30, "Quadro RTX 6000/8000" }, /* shared id, see S9 table */
+    { 0x1E30, "Quadro RTX 6000/8000" },  
     { 0x1E36, "Quadro RTX 6000" },
     { 0x1E78, "Quadro RTX 8000" },
 };
@@ -113,12 +113,12 @@ static const char *turing_pci_name(uint16_t id) {
     return NULL;
 }
 
-/* Node paths found by the last probe, indexed by vendor-local index. */
+ 
 static char g_node_paths[VBS_DRV_MAX_DEVICES][VBS_DRV_NODE_PATH_LEN];
 
-/* ------------------------------------------------------------------ */
-/* Small DRM helpers                                                   */
-/* ------------------------------------------------------------------ */
+ 
+ 
+ 
 
 static int turing_getparam(int fd, uint64_t param, uint64_t *value) {
     struct drm_nouveau_getparam gp;
@@ -129,16 +129,16 @@ static int turing_getparam(int fd, uint64_t param, uint64_t *value) {
     return r;
 }
 
-/* ------------------------------------------------------------------ */
-/* Probe                                                               */
-/* ------------------------------------------------------------------ */
+ 
+ 
+ 
 
-/* Node check for the framework's render-node scan: fd is an open
- * Nouveau node (the framework already confirmed the driver name).
- * Query the PCI device id (digest §2.2;
- * NOUVEAU_GETPARAM_PCI_DEVICE = 4) and match the Turing TU102 list
- * (digest §1; S9). Fills *info and returns true for a device this
- * driver handles. */
+ 
+
+
+
+
+
 static bool turing_check_node(int fd, vbs_drv_device_info_t *info,
                               void *ctx) {
     (void)ctx;
@@ -147,7 +147,7 @@ static bool turing_check_node(int fd, vbs_drv_device_info_t *info,
         return false;
     const char *name = turing_pci_name((uint16_t)pci_device);
     if (!name)
-        return false; /* Nouveau GPU, but not a TU102 we drive */
+        return false;  
     snprintf(info->name, sizeof(info->name), "%s (Turing TU102, sm_75)",
              name);
     uint64_t v = 0;
@@ -158,10 +158,10 @@ static bool turing_check_node(int fd, vbs_drv_device_info_t *info,
         info->chipset_id = (uint32_t)v;
     if (turing_getparam(fd, NOUVEAU_GETPARAM_FB_SIZE, &v) == 0)
         info->memory_bytes = v;
-    /* GRAPH_UNITS (13): the digest names the query but does not
-     * define its semantics (SM count vs GPC count); the value
-     * is reported as compute_units and flagged in the driver
-     * report for hardware confirmation. */
+     
+
+
+
     if (turing_getparam(fd, NOUVEAU_GETPARAM_GRAPH_UNITS, &v) == 0)
         info->compute_units = (uint32_t)v;
     if (turing_getparam(fd, NOUVEAU_GETPARAM_EXEC_PUSH_MAX, &v) == 0)
@@ -176,36 +176,36 @@ static vbs_drv_status_t turing_probe(vbs_drv_device_info_t *infos,
         NULL, infos, cap, count, g_node_paths);
 }
 
-/* ------------------------------------------------------------------ */
-/* Per-buffer and per-device vendor state                              */
-/* ------------------------------------------------------------------ */
+ 
+ 
+ 
 
 typedef struct {
-    uint32_t handle;     /* GEM handle (0 = none) */
-    uint64_t map_handle; /* mmap offset from GEM_INFO */
-    uint64_t va;         /* bound GPU VA (0 = unbound) */
-    size_t   va_size;    /* bound size (page-rounded) */
-    bool     mapped;     /* host_ptr is a live mmap */
+    uint32_t handle;      
+    uint64_t map_handle;  
+    uint64_t va;          
+    size_t   va_size;     
+    bool     mapped;      
 } turing_bo_t;
 
 typedef struct {
-    int fd;              /* render-node fd (-1 = closed) */
-    int channel;         /* channel id (-1 = none) */
-    turing_bo_t pushbuf; /* persistent pushbuffer BO */
-    turing_bo_t qmdbuf;  /* persistent QMD destination BO */
-    void *pushbuf_ptr;   /* CPU mapping of the pushbuffer */
-    vbs_drv_fence_t last_fence; /* fence of the last submit, if any */
+    int fd;               
+    int channel;          
+    turing_bo_t pushbuf;  
+    turing_bo_t qmdbuf;   
+    void *pushbuf_ptr;    
+    vbs_drv_fence_t last_fence;  
 } turing_dev_t;
 
 static size_t round_up_page(size_t size) {
     return (size + 4095u) & ~(size_t)4095u;
 }
 
-/* Create a GEM buffer and bind it at a framework-allocated GPU VA.
- * `domain` is the preferred GEM domain; on failure the caller may
- * retry with another domain. When cpu_ptr_out is non-NULL the buffer
- * is also mapped for the CPU and *cpu_ptr_out receives the pointer
- * (NULL on mapping failure); when NULL no CPU mapping is made. */
+ 
+
+
+
+
 static vbs_drv_status_t turing_bo_create(vbs_drv_device_t *dev,
                                          turing_bo_t *bo, size_t size,
                                          uint32_t domain,
@@ -213,8 +213,8 @@ static vbs_drv_status_t turing_bo_create(vbs_drv_device_t *dev,
     turing_dev_t *td = (turing_dev_t *)dev->vendor;
     memset(bo, 0, sizeof(*bo));
     size_t alloc_size = round_up_page(size);
-    if (alloc_size < size) return VBS_DRV_ERR_INVALID_ARG; /* overflow */
-    /* GEM_NEW (digest §2.2/§2.7; S7 nouveau_drm.h). */
+    if (alloc_size < size) return VBS_DRV_ERR_INVALID_ARG;  
+     
     struct drm_nouveau_gem_new gn;
     memset(&gn, 0, sizeof(gn));
     gn.info.domain = domain;
@@ -226,7 +226,7 @@ static vbs_drv_status_t turing_bo_create(vbs_drv_device_t *dev,
         return VBS_DRV_ERR_IO;
     }
     bo->handle = gn.info.handle;
-    /* GEM_INFO for the map handle (digest §2.2). */
+     
     struct drm_nouveau_gem_info gi;
     memset(&gi, 0, sizeof(gi));
     gi.handle = bo->handle;
@@ -236,8 +236,8 @@ static vbs_drv_status_t turing_bo_create(vbs_drv_device_t *dev,
         goto fail_close;
     }
     bo->map_handle = gi.map_handle;
-    /* Allocate a VA in the userspace-managed region (framework
-     * allocator) and bind the BO there (digest §2.4 VM_BIND). */
+     
+
     r = (int)vbs_drv_va_alloc(&dev->va_space, alloc_size, 4096, &bo->va);
     if (r != VBS_DRV_OK) {
         vbs_drv_note_error(g_last_error, sizeof(g_last_error), "GPU VA allocation", 0);
@@ -268,7 +268,7 @@ static vbs_drv_status_t turing_bo_create(vbs_drv_device_t *dev,
                          MAP_SHARED, td->fd, (off_t)bo->map_handle);
         if (ptr == MAP_FAILED) {
             vbs_drv_note_error(g_last_error, sizeof(g_last_error), "mmap GEM buffer", errno);
-            /* Unwind the binding, then close the handle. */
+             
             struct drm_nouveau_vm_bind_op uop;
             memset(&uop, 0, sizeof(uop));
             uop.op = DRM_NOUVEAU_VM_BIND_OP_UNMAP;
@@ -295,9 +295,9 @@ fail_close:
     return VBS_DRV_ERR_IO;
 }
 
-/* Destroy a BO created by turing_bo_create: unbind the VA and close
- * the GEM handle. The caller unmaps any CPU mapping first (it owns
- * the pointer). */
+ 
+
+
 static void turing_bo_destroy(vbs_drv_device_t *dev, turing_bo_t *bo) {
     turing_dev_t *td = (turing_dev_t *)dev->vendor;
     if (!td || td->fd < 0) return;
@@ -323,15 +323,15 @@ static void turing_bo_destroy(vbs_drv_device_t *dev, turing_bo_t *bo) {
     }
 }
 
-/* ------------------------------------------------------------------ */
-/* Open / close — digest §3.4 (channel setup order)                    */
-/* ------------------------------------------------------------------ */
+ 
+ 
+ 
 
-/* Release every resource a half-open or open device holds, in
- * reverse allocation order. Tolerates partial state (fd open but
- * no channel, no push buffer, and so on). When drop_fence is true
- * the pending submit fence is destroyed too; the open-failure
- * path passes false because no submit has happened yet. */
+ 
+
+
+
+
 static void turing_teardown(vbs_drv_device_t *dev, bool drop_fence) {
     turing_dev_t *td = (turing_dev_t *)dev->vendor;
     if (drop_fence && td->last_fence != VBS_DRV_FENCE_NONE) {
@@ -368,7 +368,7 @@ static vbs_drv_status_t turing_open(size_t index, vbs_drv_device_t *dev) {
     td->last_fence = VBS_DRV_FENCE_NONE;
     dev->vendor = td;
 
-    /* 1. Open the render node (digest §2.1; S7 drm-uapi.rst). */
+     
     td->fd = open(g_node_paths[index], O_RDWR);
     if (td->fd < 0) {
         vbs_drv_note_error(g_last_error, sizeof(g_last_error), "open render node", errno);
@@ -377,9 +377,9 @@ static vbs_drv_status_t turing_open(size_t index, vbs_drv_device_t *dev) {
         return VBS_DRV_ERR_IO;
     }
 
-    /* 2. VM_INIT — split the VA space. MUST come before any BO or
-     * channel is created, else it fails with -ENOSYS (digest §2.2;
-     * S7 nouveau_drm.h drm_nouveau_vm_init doc). */
+     
+
+
     struct drm_nouveau_vm_init vi;
     memset(&vi, 0, sizeof(vi));
     vi.kernel_managed_addr = 0;
@@ -396,22 +396,22 @@ static vbs_drv_status_t turing_open(size_t index, vbs_drv_device_t *dev) {
         goto fail;
     }
 
-    /* 3. CHANNEL_ALLOC with a subchannel bound to the Turing compute
-     * class 0xC5C0 (digest §2.3; S7 nouveau_drm.h; class id from S1
-     * clc5c0.h line 31). The kernel enforces the binding, so the
-     * pushbuffer never binds the object itself.
-     *
-     * Driver-chosen values NOT specified in the digest (confirm on
-     * hardware; see the driver report):
-     *   - fb_ctxdma_handle / tt_ctxdma_handle = 0: legacy DMA-object
-     *     handles, unused on Turing where the subchannel binding
-     *     selects the engine.
-     *   - subchan handle = 1: a client-chosen object handle; the
-     *     kernel uses it as the NVIF object handle for the bound
-     *     compute object.
-     *   - pushbuf_domains = VRAM|GART.
-     *   - notifier_handle = 0: no notifier object in v1 (completion
-     *     comes from the EXEC syncobj). */
+     
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
     struct drm_nouveau_channel_alloc ca;
     memset(&ca, 0, sizeof(ca));
     ca.fb_ctxdma_handle = 0;
@@ -429,10 +429,10 @@ static vbs_drv_status_t turing_open(size_t index, vbs_drv_device_t *dev) {
     }
     td->channel = ca.channel;
 
-    /* 4. Persistent buffers: pushbuffer (GART — the CPU rewrites it
-     * every submit) and the QMD destination (VRAM — the GPU writes
-     * it from the pushbuffer's inline-QMD upload, then reads it at
-     * dispatch). */
+     
+
+
+
     vbs_drv_status_t st = turing_bo_create(dev, &td->pushbuf,
                                            VBS_DRV_TURING_PUSHBUF_BYTES,
                                            NOUVEAU_GEM_DOMAIN_GART,
@@ -442,10 +442,10 @@ static vbs_drv_status_t turing_open(size_t index, vbs_drv_device_t *dev) {
                           NOUVEAU_GEM_DOMAIN_VRAM, NULL);
     if (st != VBS_DRV_OK) goto fail;
 
-    /* The QMD buffer is the first VRAM allocation, so it lands at
-     * the bottom of the UMD region (2^32) — well below the 2^40
-     * SEND_PCAS_A limit. Verify anyway; a future allocator change
-     * must not silently break launches. */
+     
+
+
+
     if (td->qmdbuf.va >= VBS_DRV_TURING_QMD_MAX_VA) {
         vbs_drv_note_error(g_last_error, sizeof(g_last_error), "QMD buffer VA above the 2^40 SEND_PCAS_A limit", 0);
         goto fail;
@@ -453,7 +453,7 @@ static vbs_drv_status_t turing_open(size_t index, vbs_drv_device_t *dev) {
     return VBS_DRV_OK;
 
 fail:
-    /* Close tolerates partial state (fd open but no channel, etc.). */
+     
     turing_teardown(dev, false);
     return VBS_DRV_ERR_IO;
 }
@@ -463,9 +463,9 @@ static void turing_close(vbs_drv_device_t *dev) {
     turing_teardown(dev, true);
 }
 
-/* ------------------------------------------------------------------ */
-/* Buffers — digest §6.1/§6.2                                          */
-/* ------------------------------------------------------------------ */
+ 
+ 
+ 
 
 static vbs_drv_status_t turing_alloc_buffer(vbs_drv_device_t *dev,
                                             size_t size, uint32_t flags,
@@ -479,11 +479,11 @@ static vbs_drv_status_t turing_alloc_buffer(vbs_drv_device_t *dev,
     buf->alloc_size = round_up_page(size);
     buf->flags = flags;
     bool host_visible = (flags & VBS_DRV_BUF_HOST_VISIBLE) != 0;
-    /* Preferred domain: VRAM, mappable when the CPU needs access
-     * (digest §2.7; MAPPABLE is the modifier bit). VRAM|MAPPABLE
-     * can fail on a small BAR, so fall back to GART (system memory
-     * the GPU can read — slower, but correct) rather than failing
-     * the allocation outright. */
+     
+
+
+
+
     uint32_t domain = NOUVEAU_GEM_DOMAIN_VRAM;
     if (host_visible) domain |= NOUVEAU_GEM_DOMAIN_MAPPABLE;
     void *cpu_ptr = NULL;
@@ -495,7 +495,7 @@ static vbs_drv_status_t turing_alloc_buffer(vbs_drv_device_t *dev,
     if (st != VBS_DRV_OK)
         return vbs_drv_drop_failed_buffer(buf, bo, st);
     buf->gpu_va = bo->va;
-    buf->host_ptr = cpu_ptr; /* NULL when not host-visible */
+    buf->host_ptr = cpu_ptr;  
     return VBS_DRV_OK;
 }
 
@@ -514,13 +514,13 @@ static void turing_free_buffer(vbs_drv_buffer_t *buf) {
 
 static vbs_drv_status_t turing_map_buffer(vbs_drv_buffer_t *buf) {
     if (!buf) return VBS_DRV_ERR_INVALID_ARG;
-    /* Buffers are mapped persistently at alloc time when
-     * host-visible; nothing to do. */
+     
+
     return buf->host_ptr ? VBS_DRV_OK : VBS_DRV_ERR_NOT_SUPPORTED;
 }
 
 static void turing_unmap_buffer(vbs_drv_buffer_t *buf) {
-    (void)buf; /* persistent mapping; unmapped at free time */
+    (void)buf;  
 }
 
 static vbs_drv_status_t turing_cpu_begin(vbs_drv_buffer_t *buf,
@@ -529,8 +529,8 @@ static vbs_drv_status_t turing_cpu_begin(vbs_drv_buffer_t *buf,
         return VBS_DRV_ERR_INVALID_ARG;
     turing_dev_t *td = (turing_dev_t *)buf->device->vendor;
     turing_bo_t *bo = (turing_bo_t *)buf->vendor;
-    /* GEM_CPU_PREP (digest §2.2): prepare the BO for CPU access,
-     * with the WRITE flag when the CPU is about to write. */
+     
+
     struct drm_nouveau_gem_cpu_prep prep;
     memset(&prep, 0, sizeof(prep));
     prep.handle = bo->handle;
@@ -553,9 +553,9 @@ static void turing_cpu_end(vbs_drv_buffer_t *buf) {
     vbs_drv_ioctl(td->fd, DRM_IOCTL_NOUVEAU_GEM_CPU_FINI, &fini);
 }
 
-/* ------------------------------------------------------------------ */
-/* Submission + fences — digest §2.5/§2.6                              */
-/* ------------------------------------------------------------------ */
+ 
+ 
+ 
 
 static vbs_drv_status_t turing_submit(vbs_drv_device_t *dev,
                                       const vbs_drv_cmdbuf_t *cb,
@@ -570,8 +570,8 @@ static vbs_drv_status_t turing_submit(vbs_drv_device_t *dev,
     if (bytes > VBS_DRV_TURING_PUSHBUF_BYTES)
         return VBS_DRV_ERR_INVALID_ARG;
     *fence_out = VBS_DRV_FENCE_NONE;
-    /* The pushbuffer BO is single-buffered: wait for the previous
-     * submit to finish before overwriting it. */
+     
+
     if (td->last_fence != VBS_DRV_FENCE_NONE) {
         vbs_drv_status_t st = vbs_drv_syncobj_wait(
             td->fd, (uint32_t)td->last_fence, 0, g_last_error,
@@ -580,7 +580,7 @@ static vbs_drv_status_t turing_submit(vbs_drv_device_t *dev,
         td->last_fence = VBS_DRV_FENCE_NONE;
         if (st != VBS_DRV_OK) return st;
     }
-    /* Copy the command words into the mapped pushbuffer BO. */
+     
     struct drm_nouveau_gem_cpu_prep prep;
     memset(&prep, 0, sizeof(prep));
     prep.handle = td->pushbuf.handle;
@@ -596,10 +596,10 @@ static vbs_drv_status_t turing_submit(vbs_drv_device_t *dev,
     fini.handle = td->pushbuf.handle;
     vbs_drv_ioctl(td->fd, DRM_IOCTL_NOUVEAU_GEM_CPU_FINI, &fini);
 
-    /* Create the signal syncobj (generic DRM syncobj ioctls, digest
-     * §2.6), then EXEC (digest §2.5): one push, the pushbuffer's VA
-     * and length, signaled on completion. No relocations — the
-     * pushbuffer refers to GPU VAs directly (digest §2.5). */
+     
+
+
+
     uint32_t sync_handle = 0;
     vbs_drv_status_t st = vbs_drv_syncobj_create(td->fd, &sync_handle, g_last_error, sizeof(g_last_error));
     if (st != VBS_DRV_OK) return st;
@@ -649,16 +649,16 @@ static void turing_fence_free(vbs_drv_device_t *dev, vbs_drv_fence_t fence) {
     vbs_drv_syncobj_destroy(td->fd, (uint32_t)fence);
 }
 
-/* ------------------------------------------------------------------ */
-/* Launch — digest §3.5 + §4                                           */
-/* ------------------------------------------------------------------ */
+ 
+ 
+ 
 
 static vbs_drv_status_t turing_launch(vbs_drv_device_t *dev,
                                       const vbs_drv_launch_desc_t *desc) {
     if (!dev || !dev->vendor || !desc) return VBS_DRV_ERR_INVALID_ARG;
     turing_dev_t *td = (turing_dev_t *)dev->vendor;
     if (td->fd < 0 || td->channel < 0) return VBS_DRV_ERR_NOT_READY;
-    /* The code and constant buffers must belong to this device. */
+     
     vbs_drv_status_t ost = vbs_drv_launch_buffers_on_device(dev, desc);
     if (ost != VBS_DRV_OK) return ost;
 
@@ -675,8 +675,8 @@ static vbs_drv_status_t turing_launch(vbs_drv_device_t *dev,
         vbs_drv_cmdbuf_free(&cb);
         return st;
     }
-    /* Synchronous launch: submit, wait for the completion fence,
-     * then free it. */
+     
+
     vbs_drv_fence_t fence = VBS_DRV_FENCE_NONE;
     st = turing_submit(dev, &cb, &fence);
     vbs_drv_cmdbuf_free(&cb);
@@ -691,7 +691,7 @@ static vbs_drv_status_t turing_synchronize(vbs_drv_device_t *dev) {
     turing_dev_t *td = (turing_dev_t *)dev->vendor;
     if (td->last_fence == VBS_DRV_FENCE_NONE) return VBS_DRV_OK;
     vbs_drv_status_t st =
-        turing_fence_wait(dev, td->last_fence, 0); /* wait forever */
+        turing_fence_wait(dev, td->last_fence, 0);  
     turing_fence_free(dev, td->last_fence);
     return st;
 }
@@ -718,8 +718,8 @@ vbs_drv_status_t vbs_drv_turing_register(void) {
     return vbs_drv_register_ops(&g_turing_ops);
 }
 
-#else /* VBS_DRV_TURING_HAVE_UAPI */
-/* ---- Platform fallback: no Nouveau UAPI on this platform ---------------- */
+#else  
+ 
 
 static char g_fallback_err[] = "native Turing driver needs Linux + Nouveau DRM";
 
@@ -729,4 +729,4 @@ vbs_drv_status_t vbs_drv_turing_register(void) {
     return vbs_drv_register_ops(vbs_drv_unavailable_ops("turing"));
 }
 
-#endif /* VBS_DRV_TURING_HAVE_UAPI */
+#endif  

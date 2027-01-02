@@ -1,27 +1,27 @@
-/* parser.c
- * Verum-Bespoke-Singularity embedded C11 compiler — recursive
- * descent parser.
- *
- * Parses the C11 subset produced by the LLM optimizer into an AST.
- * Input:  token stream from lexer.c
- * Output: ast_function_t — passed directly to the emitters
- *
- * Grammar (simplified):
- *   function   := type IDENT '(' param_list ')' block
- *   param_list := (type IDENT (',' type IDENT)*)?
- *   block      := '{' stmt* '}'
- *   stmt       := decl_stmt | assign_stmt | return_stmt
- *               | if_stmt | for_stmt | while_stmt | expr_stmt
- *   expr       := assignment | logical_or
- */
+ 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 #include "../../include/vbs_compiler.h"
 #include <stdlib.h>
 #include <string.h>
 #include <stdio.h>
 
-/* Parser state: a one-token lookahead over the lexer, plus the
- * first error recorded (later errors are suppressed). */
+ 
+
 struct vbs_parser {
     vbs_lexer_t *lexer;
     vbs_token_t  current;
@@ -30,8 +30,8 @@ struct vbs_parser {
     char         error_msg[256];
 };
 
-/* Record the first error; later ones are ignored so the caller
- * sees the root cause, not the cascade. */
+ 
+
 static void parse_fail(vbs_parser_t *p, const char *msg) {
     if (!p->had_error) {
         snprintf(p->error_msg, sizeof(p->error_msg),
@@ -57,21 +57,21 @@ static int accept(vbs_parser_t *p, vbs_tok_kind_t k) {
     return 1;
 }
 
-/* Expect a token: on mismatch, record the error but still advance
- * (so parsing continues and reports the first problem only). */
+ 
+
 static vbs_token_t require(vbs_parser_t *p, vbs_tok_kind_t k, const char *msg) {
     if (p->current.kind != k) parse_fail(p, msg);
     return step(p);
 }
 
-/* Allocate a zeroed node of the given kind. */
+ 
 static ast_node_t *new_node(ast_node_kind_t kind) {
     ast_node_t *n = calloc(1, sizeof(*n));
     if (n) n->kind = kind;
     return n;
 }
 
-/* Copy a token's source slice into a NUL-terminated string. */
+ 
 static char *token_text(vbs_token_t t) {
     char *s = malloc(t.len + 1);
     if (s) {
@@ -81,7 +81,7 @@ static char *token_text(vbs_token_t t) {
     return s;
 }
 
-/* Type keyword -> AST type kind. */
+ 
 static int type_keyword_kind(vbs_tok_kind_t k, ast_type_kind_t *out) {
     switch (k) {
         case TOK_VOID:   *out = AST_TY_VOID;   return 1;
@@ -116,11 +116,11 @@ static ast_node_t *parse_expr(vbs_parser_t *p);
 static ast_node_t *parse_stmt(vbs_parser_t *p);
 static ast_node_t *parse_block(vbs_parser_t *p);
 
-/* Binary operator table: token kind, precedence (higher binds
- * tighter), and the single-character code stored in the AST node.
- * Multi-character operators map to otherwise-unused codes that the
- * emitters translate back ('=' for ==, '!' for !=, 'L' for <=,
- * 'G' for >=, '{' for <<, '}' for >>). */
+ 
+
+
+
+
 typedef struct {
     vbs_tok_kind_t kind;
     int prec;
@@ -165,7 +165,7 @@ static ast_node_t *parse_primary(vbs_parser_t *p) {
     if (accept(p, TOK_IDENT)) {
         char *name = token_text(p->previous);
         if (accept(p, TOK_LPAREN)) {
-            /* Function call. */
+             
             ast_node_t *n = new_node(AST_CALL);
             n->u.call.name = name;
             n->u.call.argc = 0;
@@ -176,7 +176,7 @@ static ast_node_t *parse_primary(vbs_parser_t *p) {
             require(p, TOK_RPAREN, "expected ')' after call args");
             return n;
         }
-        /* Variable reference, possibly subscripted. */
+         
         ast_node_t *n = new_node(AST_VAR_REF);
         n->u.var.name = name;
         if (accept(p, TOK_LBRACKET)) {
@@ -211,7 +211,7 @@ static ast_node_t *parse_primary(vbs_parser_t *p) {
     return new_node(AST_INT_LIT);
 }
 
-/* Precedence-climbing binary expression parser. */
+ 
 static ast_node_t *parse_binop(vbs_parser_t *p, int min_prec) {
     ast_node_t *lhs = parse_primary(p);
     for (;;) {
@@ -228,7 +228,7 @@ static ast_node_t *parse_binop(vbs_parser_t *p, int min_prec) {
     return lhs;
 }
 
-/* Compound-assignment table: token kind -> plain operator code. */
+ 
 typedef struct {
     vbs_tok_kind_t kind;
     int code;
@@ -252,8 +252,8 @@ static ast_node_t *parse_expr(vbs_parser_t *p) {
         return node;
     }
 
-    /* Compound assignment: x += e becomes x = (x + e). The lhs
-     * node is shared between the assignment and the binop. */
+     
+
     for (size_t i = 0; i < sizeof(k_compound) / sizeof(k_compound[0]); i++) {
         if (p->current.kind == k_compound[i].kind) {
             step(p);
@@ -319,7 +319,7 @@ static ast_node_t *parse_for_stmt(vbs_parser_t *p) {
     require(p, TOK_LPAREN, "expected '(' after for");
     ast_node_t *init = NULL;
     if (!at_kind(p, TOK_SEMI))
-        init = parse_stmt(p); /* consumes its own ';' */
+        init = parse_stmt(p);  
     else
         require(p, TOK_SEMI, "expected ';'");
     ast_node_t *cond = NULL;
@@ -407,7 +407,7 @@ void vbs_parser_destroy(vbs_parser_t *p) {
 }
 
 ast_function_t *vbs_parse_function(vbs_parser_t *p) {
-    /* Optional 'static' (accepted, not recorded). */
+     
     accept(p, TOK_STATIC);
 
     ast_type_t ret_type = parse_type(p);
@@ -450,7 +450,7 @@ void ast_function_free(ast_function_t *fn) {
     free(fn->name);
     for (int i = 0; i < fn->param_count; i++)
         free(fn->params[i].name);
-    /* Note: full recursive AST free omitted for brevity —
-       add if long-running sessions accumulate many patches */
+     
+
     free(fn);
 }

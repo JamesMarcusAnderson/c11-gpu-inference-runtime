@@ -1,38 +1,38 @@
-/* =============================================================================
- * vbs_gpu_vendors.c
- * Verum-Bespoke-Singularity — vendor GPU driver adapters.
- *
- * One file, three drivers, three Verum-native names: Flint, Slate,
- * Onyx. Each section loads its driver library at runtime, probes for
- * devices, and exposes one const vbs_backend_ops_t table
- * (g_vbs_flint_backend, g_vbs_slate_backend, g_vbs_onyx_backend). The
- * universal GPU path (Basalt) lives in vbs_backend_gpu.c and the CPU
- * path in vbs_backend_cpu.c; selection happens in
- * vbs_backend_select.c.
- *
- * The Onyx section compiles only on Darwin (VBS_ENABLE_ONYX). The
- * Flint and Slate sections are always compiled and fail closed at
- * runtime when their driver library is absent.
- *
- * Naming (James's decision, 2026-12-04): every identifier in this
- * file is Verum's own — the backend tables, the error accessors
- * (vbs_flint_last_error, vbs_slate_last_error), and even the local
- * typedefs for the driver ABIs (flint_result_t, slate_error_t,
- * onyx_size_t) are plain C declarations whose names are ours to
- * choose. The ONLY external names left are the data the machine
- * resolves, confined to the loader calls below:
- *
- *   Native  | driver library (dlopen)        | entry points (dlsym)
- *   --------+--------------------------------+---------------------
- *   Flint   | libcuda.so.1, nvcuda.dll       | cuInit, cuMemAlloc, ...
- *   Slate   | libamdhip64.so, amdhip64.dll   | hipInit, hipMalloc, ...
- *   Onyx    | the Apple GPU framework        | MTLCreateSystemDefaultDevice,
- *           | (via the Objective-C runtime)  | plus ObjC selectors
- *
- * Those library filenames and symbol strings are the drivers' own
- * names — the loader resolves those exact bytes, so they stay as
- * literal strings at the call sites and nowhere else.
- * ========================================================================== */
+ 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 #include "vbs_backend.h"
 #include "vbs_host_math.h"
@@ -45,14 +45,14 @@
 #include <stdlib.h>
 #include <string.h>
 
-/* Shared kernel-name registry.
- *
- * Flint and Onyx ship kernels under the same names: matvec_<type>
- * for linear, embedding_lookup[_<type>] for embedding, and one
- * name per primitive op. The tables below are the union both
- * backends agree on; each backend keeps its own fallback policy
- * for types or kinds missing from a table (Onyx falls back to
- * the F32 kernel names and to rms_norm). */
+ 
+
+
+
+
+
+
+
 typedef struct {
     vbs_model_type_t type;
     const char *kernel;
@@ -108,20 +108,20 @@ static const char *vbs_kernel_for_kind(const vbs_kind_kernel_t *table, size_t co
     return NULL;
 }
 
-/* Validate a primitive pipeline handle: non-NULL with a live
- * native object (CUfunction / pipeline state). Returns the
- * pipeline, or NULL. Shared by the Flint and Onyx dispatchers. */
+ 
+
+
 static vbs_prim_pipeline_t *vbs_prim_pipeline_checked(void *pipeline) {
     vbs_prim_pipeline_t *pp = (vbs_prim_pipeline_t *)pipeline;
     if (!pp || !pp->native) return NULL;
     return pp;
 }
 
-/* =============================================================================
- * Section 1 — Flint driver adapter
- * Loads libcuda at runtime; linear/embed/primitive pipelines run the
- * precompiled PTX in kernels/vendor_kernels.ptx.h.
- * ========================================================================== */
+ 
+
+
+
+
 
 
 typedef int flint_result_t;
@@ -184,7 +184,7 @@ const char *vbs_flint_last_error(void) { return g_flint_last_error; }
 
 #include "../kernels/vendor_kernels.ptx.h"
 
-/* Resolve one driver entry point, recording which one is missing. */
+ 
 static bool flint_load_fn(const char *name, void **slot) {
     *slot = vbs_dlsym(g_flint.handle, name);
     if (!*slot) {
@@ -300,8 +300,8 @@ static bool flint_copy_to_host(void *dst, const vbs_buffer_t *src, size_t bytes)
     return g_flint.memcpy_d2h(dst, (flint_deviceptr_t)(uintptr_t)src->internal_handle, bytes) == FLINT_SUCCESS;
 }
 
-/* Kernel names come from the shared registry at the top of this
- * file (vbs_kernel_for_type / vbs_kernel_for_kind). */
+ 
+
 
 static flint_function_t flint_get_function(vbs_device_t *dev, const char *kname,
                                     char *err_buf, size_t err_cap, const char *fmt) {
@@ -385,28 +385,28 @@ static bool flint_dispatch_primitive(
     void *params[16];
 
     if (pp->kind == VBS_OP_ATTENTION) {
-        /* Canonical order (bridge): q, kc, vc, out, seq_len, layer,
-         * max_ctx, n_q_heads, n_kv_heads, head_dim, scale. PTX
-         * attention_gqa takes pre-offset cache pointers and no
-         * layer/max_ctx: fold the layer slice offset into the
-         * pointers. */
+         
+
+
+
+
         if (n_args != 11) return false;
         uint32_t layer   = *(const uint32_t *)args[5].value;
         uint32_t max_ctx = *(const uint32_t *)args[6].value;
         uint32_t nkh     = *(const uint32_t *)args[8].value;
         uint32_t hd      = *(const uint32_t *)args[9].value;
-        uint64_t off = (uint64_t)layer * max_ctx * nkh * hd * 2; /* f16 elements -> bytes */
+        uint64_t off = (uint64_t)layer * max_ctx * nkh * hd * 2;  
         bufvals[0] = (uint64_t)(uintptr_t)args[0].value;
         bufvals[1] = (uint64_t)(uintptr_t)args[1].value + off;
         bufvals[2] = (uint64_t)(uintptr_t)args[2].value + off;
         bufvals[3] = (uint64_t)(uintptr_t)args[3].value;
         params[0] = &bufvals[0]; params[1] = &bufvals[1];
         params[2] = &bufvals[2]; params[3] = &bufvals[3];
-        params[4] = (void *)args[4].value;  /* seq_len */
-        params[5] = (void *)args[7].value;  /* n_q_heads */
-        params[6] = (void *)args[8].value;  /* n_kv_heads */
-        params[7] = (void *)args[9].value;  /* head_dim */
-        params[8] = (void *)args[10].value; /* scale */
+        params[4] = (void *)args[4].value;   
+        params[5] = (void *)args[7].value;   
+        params[6] = (void *)args[8].value;   
+        params[7] = (void *)args[9].value;   
+        params[8] = (void *)args[10].value;  
     } else {
         if (n_args > 16) return false;
         for (size_t i = 0; i < n_args; i++) {
@@ -443,26 +443,26 @@ const vbs_backend_ops_t g_vbs_flint_backend = {
     .synchronize_device = flint_synchronize
 };
 
-/* =============================================================================
- * Section 2 — Slate driver adapter
- *
- * Loads libamdhip64 at runtime. Primitives and linear tiles run
- * host-staged (device -> host -> compute -> device) through the shared
- * host math (vbs_host_math.h), so this backend cannot drift numerically
- * from the CPU backend. rope honors the bridge theta.
- *
- * Honest limits:
- *   - No AMD GPU hardware is present in the build VM, so the Slate calls
- *     themselves are verified by compile only; the MATH is verified
- *     through the CPU backend, which runs the same code.
- *   - vbs_slate_load_kernel() loads a Slate code object (HSACO), not raw
- *     SPIR-V: hipModuleLoadData does not accept SPIR-V. A real GPU
- *     kernel path for Slate needs the GCN emitter output assembled to
- *     HSACO offline — a future step, not claimed here.
- *   - Primitives run host-staged, so they are correct but not fast.
- *     They exist so an AMD GPU machine produces right answers everywhere,
- *     not fast answers in some ops and refusals in others.
- * ========================================================================== */
+ 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 
 typedef int slate_error_t;
@@ -520,14 +520,14 @@ static int g_slate_dev_count = 0;
 
 const char *vbs_slate_last_error(void) { return g_slate_last_error; }
 
-/* Pipeline handles (vbs_host_linear_pipeline_t /
- * vbs_host_prim_pipeline_t) and the compile_* wrappers live in
- * vbs_host_math.h, shared with the CPU backend; this file only
- * delegates with its own label. */
+ 
 
-/* ------------------------------------------------------------------ */
-/* Device staging: device ptr <-> host memory, with byte offsets       */
-/* ------------------------------------------------------------------ */
+
+
+
+ 
+ 
+ 
 
 static void *dev_to_host_bytes(void *dptr, size_t byte_off, size_t n_bytes) {
     uint8_t *h = (uint8_t *)malloc(n_bytes ? n_bytes : 1);
@@ -548,11 +548,11 @@ static bool host_to_dev_bytes(void *dptr, size_t byte_off,
                                h, n_bytes) == SLATE_SUCCESS;
 }
 
-/* ------------------------------------------------------------------ */
-/* Init / devices / buffers                                            */
-/* ------------------------------------------------------------------ */
+ 
+ 
+ 
 
-/* Resolve a required driver entry point, recording which is missing. */
+ 
 static bool slate_load_required(const char *name, void **slot) {
     *slot = vbs_dlsym(g_slate.handle, name);
     if (!*slot) {
@@ -593,7 +593,7 @@ static bool slate_init(void) {
         !slate_load_required("hipCtxSynchronize", (void **)&g_slate.ctx_synchronize)) {
         return false;
     }
-    /* Optional: context/module/kernel entry points, used only when present. */
+     
     g_slate.device_get = (slate_device_get_fn)vbs_dlsym(g_slate.handle, "hipDeviceGet");
     g_slate.ctx_create = (slate_ctx_create_fn)vbs_dlsym(g_slate.handle, "hipCtxCreate");
     g_slate.module_load_data = (slate_module_load_data_fn)vbs_dlsym(g_slate.handle, "hipModuleLoadData");
@@ -614,7 +614,7 @@ static bool slate_init(void) {
     }
     if (count > 8) count = 8;
 
-    /* Context for device 0, when the loader provides it. */
+     
     if (g_slate.device_get && g_slate.ctx_create) {
         if (g_slate.device_get(&g_slate.device, 0) == SLATE_SUCCESS)
             g_slate.ctx_create(&g_slate.ctx, 0, g_slate.device);
@@ -672,9 +672,9 @@ static bool slate_copy_to_host(void *dst, const vbs_buffer_t *src,
                                bytes) == SLATE_SUCCESS;
 }
 
-/* Load a Slate code object (HSACO) at runtime. This does NOT accept raw
- * SPIR-V — hipModuleLoadData takes code objects; SPIR-V needs offline
- * compilation to HSACO first (a future step for the GCN emitter). */
+ 
+
+
 int vbs_slate_load_kernel(const uint8_t *code, size_t len) {
     (void)len;
     if (!code || !g_slate.module_load_data) return -1;
@@ -685,9 +685,9 @@ int vbs_slate_load_kernel(const uint8_t *code, size_t len) {
     return 0;
 }
 
-/* ------------------------------------------------------------------ */
-/* Pipelines                                                           */
-/* ------------------------------------------------------------------ */
+ 
+ 
+ 
 
 static void *slate_compile_linear_pipeline(vbs_device_t *dev,
                                          vbs_model_type_t type,
@@ -710,9 +710,9 @@ static void *slate_compile_primitive_pipeline(vbs_device_t *dev,
     return vbs_host_compile_primitive_pipeline("Slate backend", kind, err_buf, err_cap);
 }
 
-/* ------------------------------------------------------------------ */
-/* Dispatch (host-staged: device -> host math -> device)               */
-/* ------------------------------------------------------------------ */
+ 
+ 
+ 
 
 static bool slate_dispatch_linear_tile(
     vbs_device_t *dev, void *pipeline,
@@ -720,9 +720,9 @@ static bool slate_dispatch_linear_tile(
     vbs_buffer_t *in, vbs_buffer_t *out,
     uint32_t cols, uint32_t rows, uint32_t col_off, uint32_t row_off,
     bool accumulate) {
-    /* The device handle is not dereferenced here (staging runs
-     * through the loaded Slate entry points), but a dispatch with no
-     * device is a caller bug: refuse it instead of proceeding. */
+     
+
+
     if (!dev) return false;
     vbs_host_linear_pipeline_t *p = (vbs_host_linear_pipeline_t *)pipeline;
     if (!p || !wp || !in || !out) return false;
@@ -731,12 +731,12 @@ static bool slate_dispatch_linear_tile(
     if (cols % g.elements_per_block != 0) return false;
     uint64_t row_bytes = (uint64_t)(cols / g.elements_per_block) * g.bytes_per_block;
 
-    /* Preserve the earlier copy step: stage -> private copy. */
+     
     if (ws && ws->host_ptr && copied_bytes > 0)
         g_slate.memcpy_h2d((slate_deviceptr_t)wp->internal_handle,
                             ws->host_ptr, copied_bytes);
 
-    /* Packed weights: staging tile (already host) or resident tensor. */
+     
     const uint8_t *packed = NULL;
     uint8_t *packed_tmp = NULL;
     if (ws && ws->host_ptr) {
@@ -754,7 +754,7 @@ static bool slate_dispatch_linear_tile(
                                           (size_t)row_off * sizeof(float),
                                           (size_t)rows * sizeof(float));
     if (!x || !y) { free(packed_tmp); free(x); free(y); return false; }
-    /* Slices are already offset, so col/row offsets are 0 here. */
+     
     bool ok = vbs_host_linear_tile(packed, p->type, x, y,
                                    cols, rows, 0, 0, accumulate);
     if (ok)
@@ -767,9 +767,9 @@ static bool slate_dispatch_linear_tile(
     return ok;
 }
 
-/* One host-staged primitive each; args follow the canonical bridge
- * order (vbs_specializer_bridge.h). Each stages its inputs to the
- * host, runs the shared host math, and stages the result back. */
+ 
+
+
 
 static bool slate_prim_embed(const vbs_host_prim_pipeline_t *pp,
                            const vbs_arg_t *args, size_t n_args) {
@@ -841,8 +841,8 @@ static bool slate_prim_cache(const vbs_arg_t *args, size_t n_args) {
         free(k); free(v); free(kc); free(vc);
         return false;
     }
-    /* Host arrays are slice-local (base 0); the device offset is
-     * applied on the copy back. */
+     
+
     vbs_host_cache_store(k, v, kc, vc, 0, 0, 1, kv_dim);
     size_t byte_off = (size_t)(((uint64_t)layer * max_ctx + pos) * kv_dim * 2);
     bool ok = host_to_dev_bytes((void *)args[2].value, byte_off, kc,
@@ -870,7 +870,7 @@ static bool slate_prim_attention(const vbs_arg_t *args, size_t n_args) {
         free(q); free(kc); free(vc); free(o);
         return false;
     }
-    /* Slices are already layer-offset: pass layer 0. */
+     
     vbs_host_attention(q, kc, vc, o, sh.seq_len, 0, sh.seq_len,
                        sh.nqh, sh.nkh, sh.hd, sh.scale);
     bool ok = host_to_dev_bytes((void *)args[3].value, 0, o,
@@ -951,11 +951,11 @@ const vbs_backend_ops_t g_vbs_slate_backend = {
     .launch_persistent_kernel = NULL,
 };
 
-/* =============================================================================
- * Section 3 — Onyx driver adapter (Darwin only)
- * Loads the Apple GPU framework at runtime via the Objective-C runtime;
- * a single command stream stays open across a whole forward pass.
- * ========================================================================== */
+ 
+
+
+
+
 
 #if defined(VBS_ENABLE_ONYX) && VBS_ENABLE_ONYX
 
@@ -982,13 +982,13 @@ static id g_onyx_device_handle = nil;
 static id g_onyx_queue_handle = nil;
 static id g_onyx_library = nil;
 
-/* Single command-stream state (James): one command buffer + one
- * compute encoder stay open across a whole forward pass; dispatches
- * encode into it with no CPU stall, and the stream is committed +
- * waited exactly once -- at synchronize_device or before any host
- * copy. This replaces the old per-dispatch command buffer +
- * waitUntilCompleted (thousands of synchronous round-trips per
- * token). */
+ 
+
+
+
+
+
+
 static id g_active_cmd_buffer = nil;
 static id g_active_encoder = nil;
 
@@ -1010,10 +1010,10 @@ static void onyx_flush_stream(void) {
     }
 }
 
-/* MSL kernels. One thread per output row (matvec) or element
- * (primitives). Buffer indices and kernel names are the interface
- * the C dispatch code calls by name; the math mirrors the GLSL
- * kernels and the host math. */
+ 
+
+
+
 static const char *g_onyx_shader_source =
 "#include <metal_stdlib>\n"
 "using namespace metal;\n"
@@ -1021,11 +1021,11 @@ static const char *g_onyx_shader_source =
 "struct q40 { half d; uchar q[16]; };\n"
 "struct q41 { half d; half m; uchar q[16]; };\n"
 "struct q6k { uchar ql[128]; uchar qh[64]; char s[16]; half d; };\n"
-/* One Q6_K element, fully dequantized: the 4-bit low part plus
- * the 2-bit high part make a 6-bit value centered at 32, times
- * the per-sub-block scale and the block scale d. The matvec and
- * the embedding lookup both call it. d is a parameter so the
- * multiply order matches the inline form exactly. */
+ 
+
+
+
+
 "float q6k_value(device const q6k &blk, uint n, float d) {\n"
 "    uint h = n / 128, q = (n % 128) / 32, l = n % 32;\n"
 "    uint qi = h * 64 + (q & 1) * 32 + l;\n"
@@ -1275,8 +1275,8 @@ static void onyx_free_buffer(vbs_buffer_t *buf) {
     free(buf);
 }
 
-/* Copy `bytes` from one Onyx buffer to another via a one-shot blit
- * command buffer, committed and waited. */
+ 
+
 static void onyx_blit_copy(id src_buf, id dst_buf, size_t bytes) {
     id cb = ((id (*)(id, SEL))objc_msgSend)(g_onyx_queue_handle, sel_registerName("commandBuffer"));
     id blit = ((id (*)(id, SEL))objc_msgSend)(cb, sel_registerName("blitCommandEncoder"));
@@ -1305,8 +1305,8 @@ static bool onyx_copy_to_device(vbs_buffer_t *dst, const void *src, size_t bytes
 }
 
 static bool onyx_copy_to_host(void *dst, const vbs_buffer_t *src, size_t bytes) {
-    /* Reading back commits and waits on the open stream exactly once --
-     * this is the single synchronization point at the end of a token. */
+     
+
     onyx_flush_stream();
     if (src->host_ptr) {
         memcpy(dst, src->host_ptr, bytes);
@@ -1323,9 +1323,9 @@ static bool onyx_copy_to_host(void *dst, const vbs_buffer_t *src, size_t bytes) 
     return true;
 }
 
-/* Look a function up in the library and build its compute pipeline
- * state. On a missing function, reports `not_found_fmt` (with the
- * name) and returns nil; a nil pipeline state is returned as-is. */
+ 
+
+
 static id onyx_make_pso(const char *fn_name, char *err_buf, size_t err_cap,
                          const char *not_found_fmt) {
     Class ns_string_cls = objc_getClass("NSString");
@@ -1352,9 +1352,9 @@ static vbs_prim_pipeline_t *onyx_wrap_prim(id pso, vbs_op_kind_t kind) {
     return pp;
 }
 
-/* Kernel names come from the shared registry at the top of this
- * file. Onyx's fallbacks below only trigger for types or kinds
- * missing from the shared tables. */
+ 
+
+
 
 static void *onyx_compile_linear_pipeline(vbs_device_t *dev, vbs_model_type_t type, char *err_buf, size_t err_cap) {
     (void)dev;
@@ -1434,10 +1434,10 @@ static bool onyx_dispatch_primitive(
     size_t grid_x, size_t block_x
 ) {
     (void)dev;
-    /* Acquire the dispatch target first: the encoder is a
-     * persistent cached stream, so opening it before the pipeline
-     * check is harmless — an invalid pipeline just returns with
-     * the stream still open for the next dispatch. */
+     
+
+
+
     id enc = onyx_active_encoder();
     vbs_prim_pipeline_t *pp = vbs_prim_pipeline_checked(pipeline);
     if (!pp) return false;
@@ -1447,15 +1447,15 @@ static bool onyx_dispatch_primitive(
         if (args[i].tag == VBS_ARG_BUFFER) {
             onyx_set_buffer(enc, (id)args[i].value, (NSUInteger)i);
         } else {
-            /* Scalars go as inline bytes, per the convention in
-             * vbs_backend.h — binding a host pointer as a buffer
-             * was the bug this replaces. */
+             
+
+
             onyx_set_bytes(enc, args[i].value, args[i].size, (NSUInteger)i);
         }
     }
 
-    /* (grid_x, block_x) follow the Flint blocks-x-threads convention
-     * used by the bridge; Onyx dispatches a total thread count. */
+     
+
     onyx_dispatch_threads(enc, (NSUInteger)(grid_x * block_x), (NSUInteger)block_x);
     return true;
 }
@@ -1481,4 +1481,4 @@ const vbs_backend_ops_t g_vbs_onyx_backend = {
     .synchronize_device = onyx_synchronize
 };
 
-#endif /* VBS_ENABLE_METAL */
+#endif  

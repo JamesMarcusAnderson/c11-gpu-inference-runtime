@@ -1,21 +1,21 @@
-# Verum-Bespoke-Singularity — CMake build.
-#
-# The Makefile is the primary build; this file exists so Windows users
-# can build with MSVC (no MinGW needed) and so any CMake-based workflow
-# works. Same sources, same defines, same C11 standard as the Makefile;
-# keep the source list in step with the Makefile when adding files.
-#
-#   Linux/macOS:  cmake -S . -B build && cmake --build build
-#   Windows MSVC: cmake -S . -B build   (Visual Studio generator, VS2019+)
-#                 cmake --build build --config Release
-#   Windows MinGW cross-compile from Linux:
-#                 cmake -S . -B build-mingw -DCMAKE_SYSTEM_NAME=Windows \
-#                       -DCMAKE_C_COMPILER=x86_64-w64-mingw32-gcc
-#                 cmake --build build-mingw
-#
-# MSVC status: the windows-msvc CI job builds this file on real Windows.
-# MinGW via CMake is verified (cross-compiled and run under Wine);
-# see PORTABLE.md.
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 cmake_minimum_required(VERSION 3.16)
 project(verum-slice C)
@@ -75,8 +75,8 @@ set(VBS_SRC
 add_executable(verum-slice ${VBS_SRC})
 target_include_directories(verum-slice PRIVATE include)
 
-# Same defines as the Makefile. _GNU_SOURCE exposes clock_gettime and
-# the reentrant string helpers on glibc; harmless on MSVC/MinGW.
+
+
 target_compile_definitions(verum-slice PRIVATE
     _GNU_SOURCE
     VBS_ENABLE_FLINT=1
@@ -90,8 +90,8 @@ if(APPLE)
 endif()
 
 if(MSVC)
-    # Silence the strcpy/fopen deprecation warnings (C4996); the code is
-    # plain C11 and these calls are safe here.
+
+
     target_compile_definitions(verum-slice PRIVATE _CRT_SECURE_NO_WARNINGS)
     target_compile_options(verum-slice PRIVATE /W3)
 else()
@@ -102,9 +102,9 @@ if(UNIX)
     target_link_libraries(verum-slice PRIVATE dl m pthread)
 elseif(MINGW)
     target_link_libraries(verum-slice PRIVATE m)
-    # Export the exe's symbols and emit an import library so the JIT
-    # specializer can link its DLLs against the bridge functions
-    # (same as the Makefile `mingw` target).
+
+
+
     target_link_options(verum-slice PRIVATE
         -Wl,--export-all-symbols -Wl,--out-implib,libverum-slice.dll.a)
 endif()

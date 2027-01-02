@@ -1,25 +1,25 @@
-/* typecheck.c
- * Verum-Bespoke-Singularity embedded C11 compiler — type checker.
- *
- * Single-pass AST walk. Catches:
- *   - Undeclared variables
- *   - Type mismatches in assignments
- *   - Wrong argument counts on calls
- *   - Void variable declarations
- *
- * On error: returns -1 and writes a message to err_out (caller
- * supplies the buffer). On success: returns 0. The AST is
- * annotated in place with resolved types.
- */
+ 
+
+
+
+
+
+
+
+
+
+
+
+
 
 #include "../../include/vbs_compiler.h"
 #include <string.h>
 #include <stdio.h>
 #include <stdlib.h>
 
-/* Symbol table: a flat stack of names with scope marks. Entering a
- * block records the current depth; leaving one truncates back to
- * it, so inner declarations never leak outward. */
+ 
+
+
 #define MAX_SYMS 256
 #define MAX_SCOPES 32
 
@@ -56,7 +56,7 @@ static int sym_add(sym_table_t *t, const char *name, ast_type_t ty,
     return 0;
 }
 
-/* Innermost definition wins (search from the top of the stack). */
+ 
 static ast_type_t *sym_find(sym_table_t *t, const char *name) {
     for (int i = t->n - 1; i >= 0; i--)
         if (strcmp(t->syms[i].name, name) == 0)
@@ -64,10 +64,10 @@ static ast_type_t *sym_find(sym_table_t *t, const char *name) {
     return NULL;
 }
 
-/* Two types agree if their pointer depths match and either both
- * are pointers (pointer compatibility is loose), both are the
- * same kind, or both are numeric (int/float/double convert
- * implicitly). */
+ 
+
+
+
 static int is_numeric(ast_type_kind_t k) {
     return k == AST_TY_INT || k == AST_TY_FLOAT || k == AST_TY_DOUBLE;
 }
@@ -104,7 +104,7 @@ static void check_stmt(ast_node_t *n, sym_table_t *syms,
                        const ast_function_t *fn,
                        char *err, size_t esz, int *ok);
 
-/* Builtin math functions: all take floats and return float. */
+ 
 static const char *k_math_builtins[] = {
     "sqrtf", "expf", "logf", "sinf", "cosf", "fabsf", "powf",
     "fmaxf", "fminf", "floorf", "ceilf", NULL
@@ -135,7 +135,7 @@ static ast_type_t check_expr(ast_node_t *n, sym_table_t *syms,
 
         case AST_SUBSCRIPT: {
             ast_type_t base = check_expr(n->u.binop.lhs, syms, fn, err, esz, ok);
-            check_expr(n->u.binop.rhs, syms, fn, err, esz, ok); /* index */
+            check_expr(n->u.binop.rhs, syms, fn, err, esz, ok);  
             if (base.ptr_depth > 0) {
                 base.ptr_depth--;
                 n->resolved_type = base;
@@ -149,8 +149,8 @@ static ast_type_t check_expr(ast_node_t *n, sym_table_t *syms,
         case AST_BINOP: {
             ast_type_t lty = check_expr(n->u.binop.lhs, syms, fn, err, esz, ok);
             ast_type_t rty = check_expr(n->u.binop.rhs, syms, fn, err, esz, ok);
-            /* Usual arithmetic promotion: double wins over float
-             * wins over int. */
+             
+
             ast_type_kind_t result = AST_TY_INT;
             if (lty.kind == AST_TY_DOUBLE || rty.kind == AST_TY_DOUBLE)
                 result = AST_TY_DOUBLE;
@@ -186,7 +186,7 @@ static ast_type_t check_expr(ast_node_t *n, sym_table_t *syms,
                     return n->resolved_type;
                 }
             }
-            /* Otherwise unresolved — treat as int and warn. */
+             
             fprintf(stderr, "[VBS] typecheck: unknown function '%s' — assumed int\n",
                     n->u.call.name);
             n->resolved_type = make_type(AST_TY_INT);
@@ -282,7 +282,7 @@ int vbs_typecheck(ast_function_t *fn, char *err_out, size_t err_sz) {
     memset(&syms, 0, sizeof(syms));
     int ok = 1;
 
-    /* Seed the symbol table with the function parameters. */
+     
     for (int i = 0; i < fn->param_count && ok; i++)
         sym_add(&syms, fn->params[i].name, fn->params[i].type,
                 err_out, err_sz);

@@ -1,19 +1,19 @@
-/* vbs_train.c — final-layer gradient descent.
- *
- * Two training steps, both cross-entropy on a softmax:
- *   - vbs_train_bias_step: learns a per-token bias added to frozen
- *     base logits (the adapter saved to disk).
- *   - vbs_train_linear_step: learns a full vocab x hidden weight
- *     matrix plus bias from a hidden vector.
- * Both use the same gradient: p - onehot(target), where p is the
- * softmax of the current logits. The softmax is computed with a
- * max-subtraction for numerical stability, and the loss is
- * -log p[target].
- *
- * Note: the pre-rewrite file produced four -Wmaybe-uninitialized
- * warnings (logits[0] read before the compiler could prove vocab
- * was nonzero). The rewrites below guard the empty-vocab case
- * explicitly, so those warnings are gone. */
+ 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 #ifndef _GNU_SOURCE
 #define _GNU_SOURCE
@@ -73,9 +73,9 @@ void vbs_adapter_apply(const vbs_adapter_t *a, float *logits) {
     for (size_t i = 0; i < a->vocab; i++) logits[i] += a->bias[i];
 }
 
-/* Softmax probabilities of `logits` into `probs` (caller-allocated,
- * vocab entries). Returns the max logit used for stabilization, or
- * 0 when vocab is 0. */
+ 
+
+
 static float softmax_probs(const float *logits, size_t vocab, double *probs) {
     if (vocab == 0) return 0.0f;
     float peak = logits[0];
@@ -89,8 +89,8 @@ static float softmax_probs(const float *logits, size_t vocab, double *probs) {
     return peak;
 }
 
-/* Cross-entropy loss of `logits` for `target`, with the target's
- * probability written to *prob when prob is non-NULL. */
+ 
+
 static double softmax_ce(const float *logits, size_t vocab, size_t target,
                          float *prob) {
     if (vocab == 0) return 0.0;

@@ -1,6 +1,6 @@
-// matvec_f32.comp — y[row] = dot(w[row, :], x[col_off : col_off+cols]).
-// One workgroup of 32 lanes per row; each lane strides columns by 32.
-// Bindings: 0=w (f32), 1=x (f32), 2=y (f32).
+ 
+ 
+ 
 #version 450
 #extension GL_GOOGLE_include_directive : enable
 layout(set = 0, binding = 0) readonly buffer W { float w[]; };

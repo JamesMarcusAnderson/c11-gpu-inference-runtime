@@ -1,7 +1,7 @@
-// matvec_f16.comp — y[row] = dot(w[row, :], x[...]) with f16
-// weights, unpacked on the fly. The weight table is bound as a uint
-// array (two halves per word); no 16-bit storage feature is needed.
-// Bindings: 0=w (u32 packed f16), 1=x (f32), 2=y (f32).
+ 
+ 
+ 
+ 
 #version 450
 #extension GL_GOOGLE_include_directive : enable
 layout(set = 0, binding = 0) readonly buffer W { uint w[]; };

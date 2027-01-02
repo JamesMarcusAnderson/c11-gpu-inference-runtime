@@ -1,13 +1,13 @@
-/* test_rdna2_vecadd.c — RDNA 2 vector-add kernel tests.
- *
- * Checks the assembled kernel (exact encodings), the raw code
- * bytes, the kernel descriptor, the ELF code object (header,
- * program headers, section headers, symbols, alignments), the
- * PGM_RSRC field helpers, and the dispatch setup (thread-group
- * dims, USER_DATA -> SGPR mapping).
- *
- * No GPU needed: pure encoding and layout checks.
- */
+ 
+
+
+
+
+
+
+
+
+
 
 #include <stdint.h>
 #include <string.h>
@@ -15,7 +15,7 @@
 #include "test_util.h"
 #include "vbs_rdna2_vecadd.h"
 
-/* Little-endian readers for the ELF checks. */
+ 
 static uint16_t get16(const uint8_t *p) {
     return (uint16_t)((uint16_t)p[0] | ((uint16_t)p[1] << 8));
 }
@@ -29,19 +29,19 @@ static uint64_t get64(const uint8_t *p) {
     return (uint64_t)get32(p) | ((uint64_t)get32(p + 4) << 32);
 }
 
-/* Expected kernel: one row per instruction (digest §5.4). */
+ 
 static const struct {
     uint32_t dw0;
     uint32_t dw1;
     int is64;
 } EXPECTED[VBS_RDNA2_VECADD_NUM_INSTS] = {
-    { 0xDC588000u, 0x00000000u, 1 },  /* load A: v0, s[0:1] */
-    { 0xDC588000u, 0x01020000u, 1 },  /* load B: v1, s[2:3] */
-    { 0xBF8C0000u, 0x00000000u, 0 },  /* s_waitcnt 0 */
-    { 0x4A040300u, 0x00000000u, 0 },  /* v_add_nc_u32 v2, v0, v1 */
-    { 0xDC5C8000u, 0x00040200u, 1 },  /* store C: v2, s[4:5] */
-    { 0xBF8C0000u, 0x00000000u, 0 },  /* s_waitcnt 0 */
-    { 0xBF810000u, 0x00000000u, 0 },  /* s_endpgm */
+    { 0xDC588000u, 0x00000000u, 1 },   
+    { 0xDC588000u, 0x01020000u, 1 },   
+    { 0xBF8C0000u, 0x00000000u, 0 },   
+    { 0x4A040300u, 0x00000000u, 0 },   
+    { 0xDC5C8000u, 0x00040200u, 1 },   
+    { 0xBF8C0000u, 0x00000000u, 0 },   
+    { 0xBF810000u, 0x00000000u, 0 },   
 };
 
 static const uint8_t EXPECTED_CODE[VBS_RDNA2_VECADD_CODE_SIZE] = {
@@ -78,13 +78,13 @@ static void test_kernel_build(void) {
     CHECK(total == VBS_RDNA2_VECADD_CODE_SIZE,
           "kernel total size 40 bytes");
 
-    /* The add is the digest §5.3 oracle, unchanged. */
+     
     CHECK_EQ_U32(insts[3].dw0, 0x4A040300u, "v_add oracle in kernel");
-    /* First and last instructions. */
+     
     CHECK_EQ_U32(insts[0].dw0, 0xDC588000u, "first inst is the A load");
     CHECK_EQ_U32(insts[6].dw0, 0xBF810000u, "last inst is s_endpgm");
 
-    /* Raw code bytes match the expected stream exactly. */
+     
     vbs_rdna2_vecadd_serialize(code);
     CHECK(memcmp(code, EXPECTED_CODE, VBS_RDNA2_VECADD_CODE_SIZE) == 0,
           "raw code bytes match");
@@ -116,8 +116,8 @@ static void test_descriptor(void) {
                  "desc KERNEL_CODE_PROPERTIES = 0 (wave64)");
     CHECK_EQ_U32(get32(desc + 0x3C), 0u, "desc reserved @0x3C = 0");
 
-    /* PGM_RSRC2 bit fields: USER_SGPR [5:1] = 6, SCRATCH_EN = 0,
-     * LDS_SIZE [23:15] = 0 (digest §4.4). */
+     
+
     CHECK_EQ_U32((get32(desc + VBS_RDNA2_DESC_PGM_RSRC2) >> 1) & 0x1Fu,
                  6u, "desc USER_SGPR field = 6");
     CHECK_EQ_U32(get32(desc + VBS_RDNA2_DESC_PGM_RSRC2) & 1u, 0u,
@@ -127,7 +127,7 @@ static void test_descriptor(void) {
 }
 
 static void test_pgm_rsrc_helpers(void) {
-    /* VGPRS field, wave64: max(0, ceil(v/4) - 1). */
+     
     CHECK_EQ_U32(vbs_rdna2_vgprs_field(0, 1), 0u, "vgprs 0 wave64");
     CHECK_EQ_U32(vbs_rdna2_vgprs_field(1, 1), 0u, "vgprs 1 wave64");
     CHECK_EQ_U32(vbs_rdna2_vgprs_field(3, 1), 0u,
@@ -136,12 +136,12 @@ static void test_pgm_rsrc_helpers(void) {
     CHECK_EQ_U32(vbs_rdna2_vgprs_field(5, 1), 1u, "vgprs 5 wave64");
     CHECK_EQ_U32(vbs_rdna2_vgprs_field(8, 1), 1u, "vgprs 8 wave64");
     CHECK_EQ_U32(vbs_rdna2_vgprs_field(9, 1), 2u, "vgprs 9 wave64");
-    /* VGPRS field, wave32: max(0, ceil(v/8) - 1). */
+     
     CHECK_EQ_U32(vbs_rdna2_vgprs_field(8, 0), 0u, "vgprs 8 wave32");
     CHECK_EQ_U32(vbs_rdna2_vgprs_field(9, 0), 1u, "vgprs 9 wave32");
     CHECK_EQ_U32(vbs_rdna2_vgprs_field(16, 0), 1u, "vgprs 16 wave32");
     CHECK_EQ_U32(vbs_rdna2_vgprs_field(17, 0), 2u, "vgprs 17 wave32");
-    /* LDS_SIZE field: roundup(bytes / 512). */
+     
     CHECK_EQ_U32(vbs_rdna2_lds_size_field(0), 0u, "lds 0 bytes");
     CHECK_EQ_U32(vbs_rdna2_lds_size_field(1), 1u, "lds 1 byte");
     CHECK_EQ_U32(vbs_rdna2_lds_size_field(512), 1u, "lds 512 bytes");
@@ -149,7 +149,7 @@ static void test_pgm_rsrc_helpers(void) {
     CHECK_EQ_U32(vbs_rdna2_lds_size_field(1024), 2u, "lds 1024 bytes");
 }
 
-/* Section-header field offsets (Elf64_Shdr). */
+ 
 #define SH_NAME 0
 #define SH_TYPE 4
 #define SH_FLAGS 8
@@ -180,7 +180,7 @@ static void test_elf(void) {
     n = vbs_rdna2_vecadd_elf(elf, sizeof(elf));
     CHECK(n == VBS_RDNA2_ELF_SIZE, "elf size 0x448");
 
-    /* ELF header ([AMDGPUUsage] "AMDGPU ELF Header"). */
+     
     CHECK(elf[0] == 0x7F && elf[1] == 'E' && elf[2] == 'L' &&
           elf[3] == 'F', "elf magic");
     CHECK_EQ_U32(elf[4], 2u, "elf EI_CLASS = ELFCLASS64");
@@ -203,9 +203,9 @@ static void test_elf(void) {
     CHECK_EQ_U32(get16(elf + 60), 6u, "elf e_shnum");
     CHECK_EQ_U32(get16(elf + 62), 5u, "elf e_shstrndx");
 
-    /* Program headers: PT_LOAD .rodata (R), PT_LOAD .text (R+X).
-     * Elf64_Phdr: type @0, flags @4, offset @8, vaddr @16,
-     * paddr @24, filesz @32, memsz @40, align @48. */
+     
+
+
     CHECK_EQ_U32(get32(elf + 64), 1u, "phdr0 type PT_LOAD");
     CHECK_EQ_U32(get32(elf + 64 + 4), 4u, "phdr0 flags R");
     CHECK_EQ_U64(get64(elf + 64 + 8), 0x100u, "phdr0 offset");
@@ -217,19 +217,19 @@ static void test_elf(void) {
     CHECK_EQ_U64(get64(elf + 120 + 8), 0x200u, "phdr1 offset");
     CHECK_EQ_U64(get64(elf + 120 + 16), 0x200u, "phdr1 vaddr");
     CHECK_EQ_U64(get64(elf + 120 + 32), 40u, "phdr1 filesz");
-    /* p_vaddr == p_offset (mod p_align) for both segments. */
+     
     CHECK((get64(elf + 64 + 16) - get64(elf + 64 + 8)) % 0x1000 == 0,
           "phdr0 vaddr congruent to offset");
     CHECK((get64(elf + 120 + 16) - get64(elf + 120 + 8)) % 0x1000 == 0,
           "phdr1 vaddr congruent to offset");
 
-    /* Section headers. */
+     
     sh = elf + shoff;
     shstr = elf + get64(sh + 5 * 64 + SH_OFFSET);
     CHECK(get32(sh + 0 * 64 + SH_TYPE) == 0, "shdr0 null type");
     CHECK(get64(sh + 0 * 64 + SH_SIZE) == 0, "shdr0 null size");
 
-    /* .text (index 1). */
+     
     CHECK(strcmp((const char *)shstr +
                  get32(sh + 1 * 64 + SH_NAME), ".text") == 0,
           ".text name");
@@ -242,7 +242,7 @@ static void test_elf(void) {
     CHECK_EQ_U64(get64(sh + 1 * 64 + SH_ALIGN), 256u,
                  ".text align 256 (code entry alignment)");
 
-    /* .rodata (index 2). */
+     
     CHECK(strcmp((const char *)shstr +
                  get32(sh + 2 * 64 + SH_NAME), ".rodata") == 0,
           ".rodata name");
@@ -255,7 +255,7 @@ static void test_elf(void) {
     CHECK_EQ_U64(get64(sh + 2 * 64 + SH_ALIGN), 64u,
                  ".rodata align 64 (descriptor alignment)");
 
-    /* .symtab (index 3) and .strtab (index 4). */
+     
     CHECK_EQ_U32(get32(sh + 3 * 64 + SH_TYPE), 2u, ".symtab SYMTAB");
     CHECK_EQ_U64(get64(sh + 3 * 64 + SH_SIZE), 72u, ".symtab size");
     CHECK_EQ_U32(get32(sh + 3 * 64 + SH_LINK), 4u, ".symtab link");
@@ -267,8 +267,8 @@ static void test_elf(void) {
     CHECK_EQ_U32(get32(sh + 5 * 64 + SH_TYPE), 3u, ".shstrtab STRTAB");
     CHECK_EQ_U64(get64(sh + 5 * 64 + SH_SIZE), 41u, ".shstrtab size");
 
-    /* Descriptor bytes in .rodata match the descriptor builder,
-     * and code bytes in .text match the raw serializer. */
+     
+
     vbs_rdna2_vecadd_descriptor(desc);
     vbs_rdna2_vecadd_serialize(code);
     CHECK(memcmp(elf + 0x100, desc, 64) == 0,
@@ -276,7 +276,7 @@ static void test_elf(void) {
     CHECK(memcmp(elf + 0x200, code, 40) == 0,
           ".text holds the code");
 
-    /* KERNEL_CODE_ENTRY_BYTE_OFFSET == text vaddr - rodata vaddr. */
+     
     CHECK_EQ_U64(get64(elf + 0x100 +
                        VBS_RDNA2_DESC_CODE_ENTRY_BYTE_OFFSET),
                  get64(sh + 1 * 64 + SH_ADDR) -
@@ -285,15 +285,15 @@ static void test_elf(void) {
     CHECK_EQ_U64(get64(elf + 0x100 +
                        VBS_RDNA2_DESC_CODE_ENTRY_BYTE_OFFSET),
                  256u, "entry offset = 256");
-    /* Alignment: descriptor 64-aligned, code entry 256-aligned. */
+     
     CHECK(get64(sh + 2 * 64 + SH_ADDR) % 64 == 0,
           "descriptor 64-byte aligned");
     CHECK(get64(sh + 1 * 64 + SH_ADDR) % 256 == 0,
           "code entry 256-byte aligned");
 
-    /* Symbols: null, .kd (STT_OBJECT, .rodata), kernel
-     * (STT_FUNC, .text). Elf64_Sym: name @0, info @4, other @5,
-     * shndx @6, value @8, size @16. */
+     
+
+
     symtab = elf + get64(sh + 3 * 64 + SH_OFFSET);
     strtab = elf + get64(sh + 4 * 64 + SH_OFFSET);
     CHECK(get32(symtab) == 0 && get64(symtab + 8) == 0,
@@ -330,7 +330,7 @@ static void test_dispatch(void) {
         CHECK_EQ_U32(d.dim_z, 1u, "dispatch DIM_Z = 1");
     }
 
-    /* Full setup for the worked example (digest App. A.2 shape). */
+     
     vbs_rdna2_vecadd_dispatch(0x10000000ull, 0x20000000ull,
                               0x30000000ull, 1024, &d);
     CHECK_EQ_U32(d.num_thread_x, 64u, "NUM_THREAD_X = 64");
@@ -348,7 +348,7 @@ static void test_dispatch(void) {
     CHECK_EQ_U32(d.user_data[4], 0x30000000u, "USER_DATA_4 = C lo");
     CHECK_EQ_U32(d.user_data[5], 0x00000000u, "USER_DATA_5 = C hi");
 
-    /* 64-bit VA split: low dword first, then high (digest §7.3). */
+     
     vbs_rdna2_vecadd_dispatch(0x123456789ABCDEF0ull,
                               0x0FEDCBA987654321ull,
                               0x00000000FFFFFFFFull, 64, &d);

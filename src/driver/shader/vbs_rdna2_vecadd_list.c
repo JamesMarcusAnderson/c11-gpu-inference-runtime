@@ -1,29 +1,29 @@
-/* vbs_rdna2_vecadd_list.c — listing generator for the vecadd kernel.
- *
- * Assembles the kernel with the real assembler and prints one
- * line per instruction: byte address, encoding (DW0, then DW1
- * for 64-bit instructions), mnemonic, operands, and the spec
- * citation for the encoding. Then prints the kernel descriptor
- * and the ELF code-object layout.
- *
- * The description table below MUST match vbs_rdna2_vecadd_build
- * instruction for instruction; the unit tests assert the counts
- * agree and that every emitted instruction's bit fields match
- * the description. Usage: ./vbs_rdna2_vecadd_list
- * (stdout is the listing; redirect it to
- * vbs_rdna2_vecadd_listing.txt).
- */
+ 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 #include <stdio.h>
 
 #include "vbs_rdna2_vecadd.h"
 
-/* One row per kernel instruction: mnemonic, operands, citation.
- * Citations: "digest §x" = SPEC-DIGEST.md (worker D);
- * "[RDNA2-ISA]" = AMD RDNA 2 ISA Reference Guide; "ISA-XML" =
- * AMD machine-readable RDNA 2 ISA. */
+ 
+
+
+
 static const struct {
-    const char *text;       /* "MNEMONIC operands" */
+    const char *text;        
     const char *citation;
 } LINES[VBS_RDNA2_VECADD_NUM_INSTS] = {
     { "GLOBAL_LOAD_DWORD_ADDTID v0, s[0:1]",

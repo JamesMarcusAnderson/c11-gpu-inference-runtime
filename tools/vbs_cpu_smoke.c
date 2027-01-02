@@ -1,14 +1,14 @@
-/* vbs_cpu_smoke.c — minimal CPU inference smoke test (test
- * utility, not engine code). Opens a model file with the CPU
- * reference path, runs N greedy steps from a prompt token list,
- * prints the token ids and tokens/sec. Used to verify a synthetic
- * model loads and produces finite logits before the loop runs.
- * Build: cc -std=c11 -O2 -D_GNU_SOURCE -Iinclude tools/vbs_cpu_smoke.c src/vbs_cpu.c
- *        src/vbs_model.c src/vbs_hotpath.c -lm -ldl -o /tmp/vbs_cpu_smoke
- * (vbs_hotpath.c is linked so the smoke test exercises the same
- * dispatch the engine uses; if it is absent, link without it —
- * vbs_cpu.c falls back.)
- */
+ 
+
+
+
+
+
+
+
+
+
+
 #include "vbs_cpu.h"
 #include "vbs_port.h"
 #include <stdio.h>

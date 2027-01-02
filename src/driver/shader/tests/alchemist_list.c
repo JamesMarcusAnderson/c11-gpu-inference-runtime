@@ -1,9 +1,9 @@
-/* alchemist_list.c — print the Alchemist vector-add kernel listing.
- *
- * Usage: alchemist_list [output-file]
- * With no argument the listing goes to stdout. Used by
- * Makefile.alchemist to regenerate vbs_alchemist_vecadd.list.
- */
+ 
+
+
+
+
+
 
 #include <stdio.h>
 

@@ -1,17 +1,17 @@
-/* vbs_model.c — model file reader.
- *
- * Parses the binary model format straight from the spec: a 24-byte
- * header ("GGUF" magic, version, tensor count, metadata count),
- * metadata records (length-prefixed key, type tag, value), tensor
- * records (name, dimensions, type code, relative data offset), then
- * tensor data starting at the aligned data offset. The file is mapped
- * read-only and tensors are views into the mapping.
- *
- * The format's own vocabulary stays literal where the file demands it:
- * the "GGUF" magic, metadata keys such as "general.alignment", and the
- * numeric type codes in vbs_get_geometry. Everything else here is
- * Verum's own code.
- */
+ 
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 #include "vbs_model.h"
 #include "vbs_port.h"
@@ -19,7 +19,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-/* Metadata value kinds, as stored in the file. */
+ 
 enum {
     META_U8 = 0, META_I8 = 1, META_U16 = 2, META_I16 = 3,
     META_U32 = 4, META_I32 = 5, META_F32 = 6, META_BOOL = 7,
@@ -27,10 +27,10 @@ enum {
     META_F64 = 12
 };
 
-/* --- Block geometry -------------------------------------------------- */
+ 
 
-/* One row per supported type: elements packed in a block, bytes the
- * block occupies. Types with no row here are refused by the loader. */
+ 
+
 static const struct {
     vbs_model_type_t kind;
     uint32_t elems;
@@ -72,10 +72,10 @@ bool vbs_get_geometry(vbs_model_type_t t, vbs_block_geometry_t *g) {
     return false;
 }
 
-/* --- Bounds-checked reader ------------------------------------------- */
+ 
 
-/* A cursor over the mapped file. Every read checks the remaining length
- * first, so a truncated or corrupt file can never read past the end. */
+ 
+
 typedef struct {
     const uint8_t *base;
     uint64_t size;
@@ -92,7 +92,7 @@ static bool rd_bytes(reader_t *r, void *dst, uint64_t n) {
 static bool rd_u32(reader_t *r, uint32_t *v) { return rd_bytes(r, v, 4); }
 static bool rd_u64(reader_t *r, uint64_t *v) { return rd_bytes(r, v, 8); }
 
-/* Length-prefixed string (u64 length + bytes, no NUL in the file). */
+ 
 static char *rd_string(reader_t *r) {
     uint64_t n = 0;
     if (!rd_u64(r, &n) || n > r->size - r->off) return NULL;
@@ -103,7 +103,7 @@ static char *rd_string(reader_t *r) {
     return s;
 }
 
-/* Skip one metadata value of the given kind without reading it. */
+ 
 static bool rd_skip_value(reader_t *r, uint32_t kind);
 
 static bool rd_skip_array(reader_t *r) {
@@ -141,7 +141,7 @@ static bool rd_skip_value(reader_t *r, uint32_t kind) {
     return rd_bytes(r, NULL, n);
 }
 
-/* --- Open / close ---------------------------------------------------- */
+ 
 
 static void fail_open(vbs_model_t *m, vbs_mmap_t *fm, char *err, size_t cap,
                       const char *msg) {
@@ -176,8 +176,8 @@ vbs_model_t *vbs_model_open(const char *path, char *err_buf, size_t err_cap) {
     char magic[4];
     uint32_t version = 0;
     uint64_t n_tensors = 0, n_meta = 0;
-    /* "GGUF" is the format's magic bytes — an external interface name
-     * that must stay to recognize model files. */
+     
+
     if (!rd_bytes(&r, magic, 4) || memcmp(magic, "GGUF", 4) != 0 ||
         !rd_u32(&r, &version) || !rd_u64(&r, &n_tensors) ||
         !rd_u64(&r, &n_meta)) {
@@ -198,8 +198,8 @@ vbs_model_t *vbs_model_open(const char *path, char *err_buf, size_t err_cap) {
     m->file_size = fm.size;
     m->version = version;
 
-    /* Metadata records: key + type + value span. Values are not decoded
-     * here; only their byte spans are recorded for lazy lookup. */
+     
+
     m->n_metadata = (size_t)n_meta;
     m->metadata = (vbs_model_metadata_t *)calloc(m->n_metadata,
                                                  sizeof(vbs_model_metadata_t));
@@ -224,14 +224,14 @@ vbs_model_t *vbs_model_open(const char *path, char *err_buf, size_t err_cap) {
         m->metadata[i].value_end = r.off;
     }
 
-    /* Alignment for the tensor data section (default 32; a corrupt or
-     * non-power-of-two value falls back to 32). */
+     
+
     uint32_t align = 32;
     vbs_model_get_uint32_metadata(m, "general.alignment", &align);
     if (align < 8 || (align & (align - 1)) != 0) align = 32;
     m->alignment = align;
 
-    /* Tensor records. */
+     
     m->n_tensors = (size_t)n_tensors;
     m->tensors = (vbs_tensor_t *)calloc(m->n_tensors, sizeof(vbs_tensor_t));
     for (size_t i = 0; i < m->n_tensors; i++) {
@@ -282,10 +282,10 @@ vbs_model_t *vbs_model_open(const char *path, char *err_buf, size_t err_cap) {
         t->rows = rows;
         t->packed_row_bytes = row_bytes;
         t->byte_length = rows * row_bytes;
-        t->data_offset = rel_off; /* relative for now; made absolute below */
+        t->data_offset = rel_off;  
     }
 
-    /* Tensor data starts at the first aligned offset past the header. */
+     
     uint64_t data_start = ((r.off + m->alignment - 1) / m->alignment) * m->alignment;
     for (size_t i = 0; i < m->n_tensors; i++) {
         vbs_tensor_t *t = &m->tensors[i];
@@ -319,7 +319,7 @@ void vbs_model_close(vbs_model_t *m) {
     free(m);
 }
 
-/* --- Lookups --------------------------------------------------------- */
+ 
 
 const vbs_tensor_t *vbs_model_get_tensor(const vbs_model_t *model, const char *name) {
     if (!model || !name) return NULL;
@@ -368,7 +368,7 @@ bool vbs_model_get_float32_metadata(const vbs_model_t *model, const char *key,
     return false;
 }
 
-/* --- Packed tile copy ------------------------------------------------ */
+ 
 
 bool vbs_model_copy_packed_tile(
     const vbs_model_t *model,

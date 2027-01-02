@@ -1,26 +1,26 @@
-/* vbs_planner.c — autonomous execution planning.
- *
- * Given a compiled graph, a system profile, and a model profile,
- * decides where every tensor's weights live (VRAM, host RAM, NVMe,
- * or recomputed), which device runs each op, and how weights are
- * tiled through the memory window. Budgets are conservative
- * fractions of the real capacities (90% of free VRAM, 60% of RAM,
- * 50% of swap), and each tensor is charged against the remaining
- * budget of its tier as the plan is built, so later tensors see
- * what is actually left.
- *
- * The plan also estimates theoretical throughput from the hot +
- * warm working sets and the primary device's bandwidth. Those
- * numbers are estimates for the report, not measured performance.
- */
+ 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 #include "vbs_planner.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
-/* The primary device is the GPU with the highest bandwidth * VRAM
- * score. Ties keep the first GPU (strict > comparison). */
+ 
+
 static vbs_device_t *pick_primary_device(const vbs_system_profile_t *sys) {
     if (sys->n_gpus == 0) return NULL;
     size_t best = 0;
@@ -36,8 +36,8 @@ static vbs_device_t *pick_primary_device(const vbs_system_profile_t *sys) {
     return sys->gpus[best].device;
 }
 
-/* Pick a strategy by what the tensor fits in: VRAM alone, VRAM +
- * RAM, VRAM + RAM + NVMe, or nothing (recompute). */
+ 
+
 static vbs_execution_strategy_t pick_strategy(
     const vbs_tensor_t *t,
     uint64_t available_vram,
@@ -51,10 +51,10 @@ static vbs_execution_strategy_t pick_strategy(
     return VBS_STRATEGY_RECOMPUTE;
 }
 
-/* Tile rows: as many whole packed rows as the tile budget holds
- * (at least one, at most the tensor's rows); columns are always the
- * full width. No floor: the tile size derives from the VRAM budget
- * and the tensor row geometry alone. */
+ 
+
+
+
 static void pick_tile_dims(const vbs_tensor_t *t,
                            uint64_t vram_budget_for_tile,
                            uint32_t *out_rows, uint32_t *out_cols) {
@@ -110,7 +110,7 @@ vbs_execution_plan_t *vbs_planner_build(
             continue;
         }
 
-        /* The model profile says which tensors are hot vs cold. */
+         
         bool is_hot = false;
         for (size_t j = 0; j < mp->n_tensor_profiles; j++) {
             if (mp->tensor_profiles[j].tensor == n->weight) {
@@ -142,7 +142,7 @@ vbs_execution_plan_t *vbs_planner_build(
             break;
         }
 
-        /* A tile-sized VRAM budget for streaming kernels. */
+         
         uint64_t tile_budget =
             plan->vram_budget_per_device / (uint64_t)graph->n_nodes;
         pick_tile_dims(n->weight, tile_budget, &p->tile_rows, &p->tile_cols);
@@ -155,7 +155,7 @@ vbs_execution_plan_t *vbs_planner_build(
         p->estimated_vram_footprint = (uint64_t)p->tile_rows * p->tile_cols;
     }
 
-    /* Register all weights into the fabric. */
+     
     if (fabric) {
         for (size_t i = 0; i < plan->n_plans; i++) {
             vbs_op_plan_t *p = &plan->plans[i];
@@ -166,7 +166,7 @@ vbs_execution_plan_t *vbs_planner_build(
         }
     }
 
-    /* Theoretical token throughput. */
+     
     uint64_t bytes_per_token =
         mp->hot_working_set_bytes + mp->warm_working_set_bytes;
     double effective_bw = plan->primary_device

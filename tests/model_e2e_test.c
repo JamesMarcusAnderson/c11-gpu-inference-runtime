@@ -1,21 +1,21 @@
-/* model_e2e_test.c — regression test for the model loader +
- * dequantizer + CPU forward pass, against a tiny synthetic model
- * built in memory.
- *
- * No model file is committed: the test writes a minimal
- * llama-arch model file (2 layers, emb 256, vocab 128) to a temp
- * file, loads it through vbs_cpu_open, runs a few inference
- * steps, and checks the logits are finite and bit-identical
- * across two runs. The tensor mix deliberately covers the quant
- * types the CPU path must convert at load (Q8_K, Q4_K, Q6_K,
- * Q5_K, Q5_0) as well as the natively supported ones (Q8_0, Q4_0,
- * F32), so a dequantizer layout regression fails loudly here
- * instead of silently producing garbage on a real model.
- *
- * Build: gcc -std=c11 -Wall -Wextra -O2 -Iinclude -D_GNU_SOURCE
- *        tests/model_e2e_test.c src/vbs_cpu.c src/vbs_model.c
- *        src/vbs_dequant.c -lm -o model_e2e_test
- */
+ 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 #include "vbs_cpu.h"
 #include "vbs_model.h"
@@ -28,7 +28,7 @@
 #include <string.h>
 #include <unistd.h>
 
-/* --- deterministic PRNG (xorshift32, canonical step in vbs_port.h) --- */
+ 
 static uint32_t rng_state = 0x12345678u;
 
 static int rand_range(int span, int lo) {
@@ -38,7 +38,7 @@ static uint8_t rand_byte(void) {
     return (uint8_t)(vbs_xorshift32_next(&rng_state) & 0xFF);
 }
 
-/* --- growing byte buffer for the model file --- */
+ 
 typedef struct {
     uint8_t *buf;
     size_t len, cap;
@@ -89,23 +89,23 @@ typedef struct {
     uint32_t type;
     uint64_t dims[2];
     uint32_t n_dims;
-    uint8_t *data; /* packed tensor bytes */
+    uint8_t *data;  
     size_t data_len;
 } synth_tensor_t;
 
 static synth_tensor_t tensors[64];
 static size_t n_tensors;
 
-/* Store a half-precision scale at the head of a block. */
+ 
 static void put_scale(uint8_t *b, float v) {
     uint16_t h = vbs_f32_to_f16(v);
     memcpy(b, &h, 2);
 }
 
-/* Fill one packed block of `type` with deterministic pseudo-random
- * quants and small scales, so dequantized weights stay in a sane
- * range. One function per block layout; the RNG consumption order
- * matches the original writer so the synthetic model is unchanged. */
+ 
+
+
+
 static void fill_q8_0(uint8_t *b) {
     put_scale(b, 0.02f);
     for (int i = 0; i < 32; i++) b[2 + i] = (uint8_t)(int8_t)rand_range(201, -100);
@@ -124,7 +124,7 @@ static void fill_q8_k(uint8_t *b) {
     float d = 0.02f;
     memcpy(b, &d, 4);
     for (int i = 0; i < 256; i++) b[4 + i] = (uint8_t)(int8_t)rand_range(201, -100);
-    /* Block sums: the sum of each 16-element group, stored at +260. */
+     
     for (int j = 0; j < 16; j++) {
         int sum = 0;
         for (int i = 0; i < 16; i++) sum += (int8_t)b[4 + j * 16 + i];
@@ -181,7 +181,7 @@ static void add_tensor(const char *name, vbs_model_type_t type,
     if (type == VBS_MODEL_TYPE_F32) {
         t->data_len = (size_t)(cols * rows * 4);
         t->data = (uint8_t *)malloc(t->data_len);
-        /* Norm weights near 1.0. */
+         
         float *f = (float *)t->data;
         for (uint64_t i = 0; i < cols * rows; i++)
             f[i] = 0.9f + 0.2f * (float)(vbs_xorshift32_next(&rng_state) % 1000) / 1000.0f;
@@ -196,7 +196,7 @@ static void add_tensor(const char *name, vbs_model_type_t type,
     }
 }
 
-/* Per-layer tensor set, in file order. */
+ 
 typedef struct {
     const char *suffix;
     vbs_model_type_t type;
@@ -218,7 +218,7 @@ static const layer_tensor_t k_layer_tensors[] = {
 static char *build_model(size_t *out_len) {
     add_tensor("token_embd.weight", VBS_MODEL_TYPE_Q8_0, EMB, VOCAB);
     add_tensor("output_norm.weight", VBS_MODEL_TYPE_F32, EMB, 1);
-    /* No output.weight: the loader must tie output to the embedding. */
+     
     for (size_t l = 0; l < LAYERS; l++) {
         for (size_t k = 0; k < sizeof(k_layer_tensors) / sizeof(k_layer_tensors[0]); k++) {
             char namebuf[128];
@@ -229,11 +229,11 @@ static char *build_model(size_t *out_len) {
     }
 
     writer_t w = {0};
-    /* "GGUF" magic — the format's file signature (kept interface name). */
+     
     w_append(&w, "GGUF", 4);
-    w_u32(&w, 3); /* version */
+    w_u32(&w, 3);  
     w_u64(&w, (uint64_t)n_tensors);
-    w_u64(&w, 12); /* metadata count */
+    w_u64(&w, 12);  
     w_meta_str(&w, "general.architecture", "llama");
     w_meta_u32(&w, "llama.block_count", LAYERS);
     w_meta_u32(&w, "llama.context_length", CTX);
@@ -247,7 +247,7 @@ static char *build_model(size_t *out_len) {
     w_meta_u32(&w, "llama.rope.dimension_count", HEAD_DIM);
     w_meta_u32(&w, "tokenizer.ggml.eos_token_id", 2);
 
-    /* Tensor infos first, then data (each tensor 32-byte aligned). */
+     
     uint64_t rel = 0;
     uint64_t rels[64];
     for (size_t i = 0; i < n_tensors; i++) {
@@ -262,8 +262,8 @@ static char *build_model(size_t *out_len) {
         w_u32(&w, tensors[i].type);
         w_u64(&w, rels[i]);
     }
-    /* Data section starts at the next 32-byte boundary; each tensor
-     * is 32-aligned too, matching the rels[] computed above. */
+     
+
     while (w.len % 32) {
         uint8_t z = 0;
         w_append(&w, &z, 1);

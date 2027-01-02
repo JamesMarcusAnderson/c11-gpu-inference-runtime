@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+
 """Verum autonomous self-learning + self-edit loop.
 
 Works on any computer: only needs a C compiler (cc/clang/gcc) and

@@ -1,28 +1,28 @@
-/* vbs_turing_sass_list.c — listing generator for the vecadd kernel.
- *
- * Assembles the kernel with the real assembler and prints one
- * line per instruction: byte address, 128-bit encoding (hi word
- * then lo word, the order nvdisasm prints them), mnemonic,
- * operands, and the spec citation for the encoding.
- *
- * The description table below MUST match vbs_turing_vecadd_build
- * instruction for instruction; the unit tests assert the counts
- * agree and that every emitted instruction's bit fields match
- * the description. Usage: ./vbs_turing_sass_list
- * (stdout is the listing; redirect it to vecadd-listing.txt).
- */
+ 
+
+
+
+
+
+
+
+
+
+
+
+
 
 #include <stdio.h>
 
 #include "vbs_turing_vecadd.h"
 
-/* One row per kernel instruction: mnemonic, operands, citation.
- * Citations: "digest §x" = SPEC-DIGEST.md; "S5" = CUDA Binary
- * Utilities doc (NVIDIA-published nvdisasm output); "S11" =
- * turingas opcode/flag tables (studied as hardware facts);
- * "S1" = NVIDIA open-gpu-doc clc5c0qmd.h. */
+ 
+
+
+
+
 static const struct {
-    const char *text;       /* "MNEMONIC operands" */
+    const char *text;        
     const char *citation;
 } LINES[VBS_TURING_VECADD_NUM_INSTS] = {
     { "LDC.64 R0, c[0x0][0x00]",

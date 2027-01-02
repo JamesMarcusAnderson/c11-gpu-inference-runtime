@@ -1,12 +1,12 @@
-/* vbs_sha256.h — SHA-256 (FIPS 180-4), static inline, zero
- * dependencies beyond <stdint.h>/<stddef.h>/<string.h>.
- *
- * The round constants and initial hash values are the standard's
- * own tables (cube roots of the first 64 primes, square roots of
- * the first 8 primes); they are data from the specification, not
- * implementation code, so they appear here verbatim as the
- * standard publishes them.
- */
+ 
+
+
+
+
+
+
+
+
 
 #ifndef VBS_SHA256_H
 #define VBS_SHA256_H
@@ -32,7 +32,7 @@ static inline uint32_t vbs_rotr(uint32_t x, uint32_t n) {
     return (x >> n) | (x << (32 - n));
 }
 
-/* The six SHA-256 boolean functions (FIPS 180-4 section 4.1.2). */
+ 
 static inline uint32_t sha_ch(uint32_t x, uint32_t y, uint32_t z) {
     return (x & y) ^ (~x & z);
 }
@@ -52,7 +52,7 @@ static inline uint32_t sha_small1(uint32_t x) {
     return vbs_rotr(x, 17) ^ vbs_rotr(x, 19) ^ (x >> 10);
 }
 
-/* Round constants K[0..63] (FIPS 180-4 section 4.2.2). */
+ 
 static const uint32_t g_vbs_sha256_k[64] = {
     0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5,
     0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,
@@ -72,9 +72,9 @@ static const uint32_t g_vbs_sha256_k[64] = {
     0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2
 };
 
-/* Compress one 64-byte block into the state. The eight working
- * variables live in an array that rotates one slot per round,
- * which is the same recurrence as the textbook a..h form. */
+ 
+
+
 static inline void vbs_sha256_transform(vbs_sha256_ctx_t *ctx,
                                         const uint8_t *data) {
     uint32_t w[64];
@@ -95,14 +95,14 @@ static inline void vbs_sha256_transform(vbs_sha256_ctx_t *ctx,
                       g_vbs_sha256_k[i] + w[i];
         uint32_t t2 = sha_big0(v[0]) + sha_maj(v[0], v[1], v[2]);
         for (int j = 7; j > 0; j--) v[j] = v[j - 1];
-        v[4] += t1; /* e (now at index 4 after the shift) gains t1 */
+        v[4] += t1;  
         v[0] = t1 + t2;
     }
     for (int i = 0; i < 8; i++) ctx->state[i] += v[i];
 }
 
 static inline void vbs_sha256_init(vbs_sha256_ctx_t *ctx) {
-    /* Initial hash values H0 (FIPS 180-4 section 5.3.3). */
+     
     static const uint32_t h0[8] = {
         0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a,
         0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19
@@ -117,7 +117,7 @@ static inline void vbs_sha256_update(vbs_sha256_ctx_t *ctx, const void *data,
     size_t buffered = (size_t)(ctx->count & 0x3F);
     ctx->count += len;
 
-    /* Finish a partial block left over from the previous call. */
+     
     if (buffered > 0) {
         size_t need = 64 - buffered;
         if (len < need) {
@@ -129,21 +129,21 @@ static inline void vbs_sha256_update(vbs_sha256_ctx_t *ctx, const void *data,
         p += need;
         len -= need;
     }
-    /* Whole blocks straight from the input. */
+     
     while (len >= 64) {
         vbs_sha256_transform(ctx, p);
         p += 64;
         len -= 64;
     }
-    /* Whatever is left starts the next partial block. */
+     
     if (len > 0) memcpy(ctx->buffer, p, len);
 }
 
 static inline void vbs_sha256_final(vbs_sha256_ctx_t *ctx, uint8_t digest[32]) {
     uint64_t total_bits = ctx->count * 8;
     size_t buffered = (size_t)(ctx->count & 0x3F);
-    /* Padding: 0x80, then zeros until 8 bytes remain in the final
-     * block for the big-endian bit length. */
+     
+
     size_t pad_len = (buffered < 56) ? (56 - buffered) : (120 - buffered);
     uint8_t pad[64] = { 0x80 };
     vbs_sha256_update(ctx, pad, pad_len);
@@ -164,4 +164,4 @@ static inline void vbs_sha256_final(vbs_sha256_ctx_t *ctx, uint8_t digest[32]) {
 }
 #endif
 
-#endif /* VBS_SHA256_H */
+#endif  

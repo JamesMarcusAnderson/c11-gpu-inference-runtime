@@ -1,8 +1,8 @@
-// matvec_lns8.comp — y[row] = dot(w[row, :], x[...]) with LNS8
-// weights (log-domain int8), unpacked on the fly. Block (36 bytes):
-// 32 unsigned log-values, then an f32 scale at byte 32; each value
-// is 2^q * scale. Each lane takes one element per block.
-// Bindings: 0=w (u32 words over packed bytes), 1=x (f32), 2=y (f32).
+ 
+ 
+ 
+ 
+ 
 #version 450
 #extension GL_GOOGLE_include_directive : enable
 layout(set = 0, binding = 0) readonly buffer W { uint w_words[]; };

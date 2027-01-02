@@ -1,16 +1,16 @@
 #!/bin/sh
-# run_phase_d_demo.sh — end-to-end Phase D demonstration + checks.
-# Run from the repo root:  make test-d
-#
-# Builds a synthetic tiny model, then exercises:
-#   1. --hotbench (all kernel variants, interleaved ratios)
-#   2. --loop (recursive loop, >=3 unsupervised iterations, live session)
-#   3. --loop --loop-poison (rollback demonstration)
-#   4. --fuse twice (cache MISS then HIT)
-#   5. tune profile embed + --tune-show on a copied binary
-#   6. daemon dry run (2 cycles with the loop enabled)
-#
-# Exits non-zero if any check fails. All artifacts land in .verum-demo/.
+
+
+
+
+
+
+
+
+
+
+
+
 set -e
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 cd "$ROOT"
@@ -19,7 +19,7 @@ DEMO=.verum-demo
 MODEL="$DEMO/tiny.gguf"
 FAILURES=0
 
-# expect <label> <command...>: run the command, print PASS/FAIL, count it.
+
 expect() {
     label="$1"; shift
     if "$@" >/dev/null 2>&1; then
@@ -30,13 +30,13 @@ expect() {
     fi
 }
 
-# expect_text <label> <file> <pattern>: the file must contain the pattern.
+
 expect_text() {
     expect "$1" grep -q "$3" "$2"
 }
 
-# expect_count <label> <file> <pattern> <min>: the pattern must appear
-# at least <min> times in the file.
+
+
 expect_count() {
     expect "$1" sh -c "test \$(grep -c '$3' '$2') -ge $4"
 }

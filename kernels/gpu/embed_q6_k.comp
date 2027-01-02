@@ -1,7 +1,7 @@
-// embed_q6_k.comp — copy one row of a Q6_K embedding table,
-// unpacked to f32 on the fly (unpack_q6k in common.glsl).
-// Bindings: 0=w (u32 words over packed bytes), 1=out (f32).
-// Push: token, dim.
+ 
+ 
+ 
+ 
 #version 450
 #extension GL_GOOGLE_include_directive : enable
 layout(local_size_x = 256) in;

@@ -6,7 +6,7 @@ static const char g_vendor_kernels_ptx[] =
 ".target sm_70\n"
 ".address_size 64\n"
 "\n"
-/* Embedding Table Lookup */
+ 
 ".visible .entry embedding_lookup(\n"
 "    .param .u64 w, .param .u32 token, .param .u64 out, .param .u32 dim\n"
 ") {\n"
@@ -35,7 +35,7 @@ static const char g_vendor_kernels_ptx[] =
 "$L_EMB_EXIT:\n"
 "    ret;\n"
 "}\n"
-/* Embedding lookups, typed (row dequantized on the fly, one element/thread) */
+ 
 ".visible .entry embedding_lookup_f16(\n"
 "    .param .u64 w, .param .u32 token, .param .u64 out, .param .u32 dim\n"
 ") {\n"
@@ -102,7 +102,7 @@ static const char g_vendor_kernels_ptx[] =
 "$L_EMBQ41_EXIT:\n"
 "    ret;\n"
 "}\n"
-/* Embedding lookup Q6_K (single-element dequant, verified index math) */
+ 
 ".visible .entry embedding_lookup_q6_k(\n"
 "    .param .u64 w, .param .u32 token, .param .u64 out, .param .u32 dim\n"
 ") {\n"
@@ -132,7 +132,7 @@ static const char g_vendor_kernels_ptx[] =
 "\n"
 
 "\n"
-/* Grouped Query Attention (GQA) with Online Softmax */
+ 
 ".visible .entry attention_gqa(\n"
 "    .param .u64 q, .param .u64 k_cache, .param .u64 v_cache, .param .u64 out,\n"
 "    .param .u32 seq_len, .param .u32 n_q_heads, .param .u32 n_kv_heads,\n"
@@ -140,7 +140,7 @@ static const char g_vendor_kernels_ptx[] =
 ") {\n"
 "    .reg .pred %p<4>;\n"
 "    .reg .b32 %r<16>;\n"
-"    .reg .f32 %f<20>;\n" // Fixed: Increased from 16 to 20 registers
+"    .reg .f32 %f<20>;\n"  
 "    .reg .b64 %rd<16>;\n"
 "    ld.param.u64 %rd1, [q];\n"
 "    ld.param.u64 %rd2, [k_cache];\n"
@@ -230,7 +230,7 @@ static const char g_vendor_kernels_ptx[] =
 "    ret;\n"
 "}\n"
 "\n"
-/* Residual Add */
+ 
 ".visible .entry residual_add(\n"
 "    .param .u64 a, .param .u64 b, .param .u64 out, .param .u32 n\n"
 ") {\n"
@@ -248,7 +248,7 @@ static const char g_vendor_kernels_ptx[] =
 "    ret;\n"
 "}\n"
 "\n"
-/* KV Cache Store (f32 K/V -> f16 caches at (layer, pos)) */
+ 
 ".visible .entry kv_cache_store(\n"
 "    .param .u64 k, .param .u64 v, .param .u64 kc, .param .u64 vc,\n"
 "    .param .u32 pos, .param .u32 layer, .param .u32 max_ctx, .param .u32 kv_dim\n"
@@ -269,7 +269,7 @@ static const char g_vendor_kernels_ptx[] =
 "    ret;\n"
 "}\n"
 "\n"
-/* Matvec Q8_0 */
+ 
 ".visible .entry matvec_q8_0(\n"
 "    .param .u64 w, .param .u64 x, .param .u64 y, .param .u32 cols, .param .u32 rows\n"
 ") {\n"
@@ -302,7 +302,7 @@ static const char g_vendor_kernels_ptx[] =
 "    ret;\n"
 "}\n"
 "\n"
-/* Matvec Q4_0 */
+ 
 ".visible .entry matvec_q4_0(\n"
 "    .param .u64 w, .param .u64 x, .param .u64 y, .param .u32 cols, .param .u32 rows\n"
 ") {\n"
@@ -337,7 +337,7 @@ static const char g_vendor_kernels_ptx[] =
 "    ret;\n"
 "}\n"
 "\n"
-/* Matvec Q4_1 (block: f16 d, f16 m, 16 nibble bytes = 20 B per 32 elems) */
+ 
 ".visible .entry matvec_q4_1(\n"
 "    .param .u64 w, .param .u64 x, .param .u64 y, .param .u32 cols, .param .u32 rows\n"
 ") {\n"
@@ -372,7 +372,7 @@ static const char g_vendor_kernels_ptx[] =
 "$L_Q41_EXIT:\n"
 "    ret;\n"
 "}\n"
-/* Matvec Q6_K (warp-per-row; lane covers elements lane, lane+32, .., +224 of each 256-element block; dequant math matches the Metal kernel) */
+ 
 ".visible .entry matvec_q6_k(\n"
 "    .param .u64 w, .param .u64 x, .param .u64 y, .param .u32 cols, .param .u32 rows\n"
 ") {\n"
@@ -418,7 +418,7 @@ static const char g_vendor_kernels_ptx[] =
 "\n"
 
 "\n"
-/* Matvec FP32 */
+ 
 ".visible .entry matvec_f32(\n"
 "    .param .u64 w, .param .u64 x, .param .u64 y, .param .u32 cols, .param .u32 rows\n"
 ") {\n"
@@ -444,7 +444,7 @@ static const char g_vendor_kernels_ptx[] =
 "$L_F32_EXIT:\n"
 "    ret;\n"
 "}\n"
-/* Matvec FP16 (warp-per-row, mirrors matvec_f32 with f16 weight loads) */
+ 
 ".visible .entry matvec_f16(\n"
 "    .param .u64 w, .param .u64 x, .param .u64 y, .param .u32 cols, .param .u32 rows\n"
 ") {\n"
@@ -473,7 +473,7 @@ static const char g_vendor_kernels_ptx[] =
 "\n"
 
 "\n"
-/* RMS Normalization */
+ 
 ".visible .entry rms_norm(\n"
 "    .param .u64 x, .param .u64 w, .param .u64 y, .param .u32 n, .param .f32 eps\n"
 ") {\n"
@@ -495,7 +495,7 @@ static const char g_vendor_kernels_ptx[] =
 "    ret;\n"
 "}\n"
 "\n"
-/* RoPE */
+ 
 ".visible .entry rope(\n"
 "    .param .u64 x, .param .u32 pos, .param .u32 head_dim, .param .u32 n_heads, .param .f32 theta\n"
 ") {\n"
@@ -515,7 +515,7 @@ static const char g_vendor_kernels_ptx[] =
 "    ret;\n"
 "}\n"
 "\n"
-/* Silu Mul */
+ 
 ".visible .entry silu_mul(\n"
 "    .param .u64 gate, .param .u64 up, .param .u64 out, .param .u32 n\n"
 ") {\n"
@@ -531,7 +531,7 @@ static const char g_vendor_kernels_ptx[] =
 "    ret;\n"
 "}\n"
 "\n"
-/* Argmax Write Token */
+ 
 ".visible .entry argmax_write_token(\n"
 "    .param .u64 logits, .param .u64 out_token, .param .u32 vocab_size\n"
 ") {\n"
@@ -602,4 +602,4 @@ static const char g_vendor_kernels_ptx[] =
 "    ret;\n"
 "}\n";
 
-#endif // VENDOR_KERNELS_PTX_H
+#endif  

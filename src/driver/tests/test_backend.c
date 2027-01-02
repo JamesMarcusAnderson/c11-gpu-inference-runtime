@@ -1,12 +1,12 @@
-/* test_backend.c — engine backend wiring tests.
- *
- * Exercises g_vbs_native_backend (the vbs_backend_ops_t table) on a
- * machine with no GPU: init must fail cleanly, every compute entry
- * point must fail cleanly with a clear error, and NULL handling must
- * never crash. On a machine WITH a Turing GPU, init succeeds and the
- * buffer roundtrip is exercised; compilation still fails cleanly
- * (no SASS kernels exist yet — see vbs_backend_native.c).
- */
+ 
+
+
+
+
+
+
+
+
 
 #include <stdint.h>
 #include <string.h>
@@ -39,7 +39,7 @@ static void test_backend_no_gpu(void) {
               "device count is 0 when init fails");
         CHECK(ops->get_device(0) == NULL,
               "get_device(0) is NULL when init fails");
-        /* init is idempotent: a second call gives the same answer. */
+         
         CHECK(ops->init() == false, "second init also fails cleanly");
     } else {
         CHECK(ops->get_device_count() == 1, "device count is 1");
@@ -51,7 +51,7 @@ static void test_backend_no_gpu(void) {
             CHECK(dev->max_working_set_bytes > 0,
                   "device reports a working set");
             printf("  (device: %s)\n", dev->name);
-            /* Buffer roundtrip on real hardware. */
+             
             vbs_buffer_t *b = ops->alloc_buffer(dev, 4096, false);
             CHECK(b != NULL, "alloc 4 KiB buffer");
             if (b) {
@@ -70,7 +70,7 @@ static void test_backend_no_gpu(void) {
                       "oversize copy is refused");
                 ops->free_buffer(b);
             }
-            ops->synchronize_device(dev); /* must not crash */
+            ops->synchronize_device(dev);  
         }
     }
 }
@@ -99,7 +99,7 @@ static void test_backend_compile_fails_cleanly(void) {
     CHECK(p == NULL, "compile_embed_pipeline returns NULL");
     CHECK(strstr(err, "no SASS kernel") != NULL,
           "embed error message names the missing SASS kernel");
-    /* NULL err_buf must not crash. */
+     
     CHECK(ops->compile_primitive_pipeline(NULL, VBS_OP_LINEAR, NULL, 0) ==
               NULL,
           "compile with NULL err_buf still returns NULL cleanly");
@@ -114,12 +114,12 @@ static void test_backend_dispatch_and_nulls(void) {
           "dispatch_linear_tile returns false");
     CHECK(ops->alloc_buffer(NULL, 4096, false) == NULL,
           "alloc_buffer with NULL device returns NULL");
-    ops->free_buffer(NULL); /* must not crash */
+    ops->free_buffer(NULL);  
     CHECK(!ops->copy_to_device(NULL, "x", 1),
           "copy_to_device with NULL dst returns false");
     CHECK(!ops->copy_to_host(NULL, NULL, 1),
           "copy_to_host with NULL args returns false");
-    ops->synchronize_device(NULL); /* must not crash */
+    ops->synchronize_device(NULL);  
 }
 
 int main(void) {
