@@ -125,8 +125,9 @@ Methodology notes for this comparison:
   run as a base model. Output correctness was verified by inspection:
   "The capital of France is" → " Paris." followed by a repetition loop
   (standard small-model greedy behavior), and the 117-token prompt
-  produced a coherent, on-topic continuation. No logits/perplexity
-  cross-check against a reference engine has been run yet.
+  produced a coherent, on-topic continuation. A greedy completion cross-check against a reference engine has
+  been run: token-for-token identical over 128 tokens vs llama.cpp
+  @ 87ef659 (see the vs. llama.cpp section).
 - **Engine path not measured here:** the `--benchmark` / `--generate`
   engine path sizes its KV cache from raw free RAM and refused to start
   in this environment (free RAM never exceeded the 384.6 MB model size).
