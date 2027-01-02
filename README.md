@@ -42,7 +42,7 @@ CPU path, measured 2027-01-02 (SmolLM2-360M-Instruct Q8_0, greedy decoding, sing
 - **Prefill: 10.4 tok/s** (117-token prompt)
 - Peak RSS ~406–409 MiB
 
-A head-to-head comparison against llama.cpp is in progress. Full methodology, environment, per-run numbers, and reproduction commands: [BENCHMARKS.md](./BENCHMARKS.md).
+Head-to-head against llama.cpp (commit `87ef659`, same model, `llama-bench` pp117 / tg128), completed 2027-01-02: at 1 thread llama.cpp measured **prefill 82.19 ± 10.54 tok/s** and **decode 34.60 ± 2.47 tok/s** — about 3.8× Verum's decode speed under these conditions (at 4 threads: prefill 78.07 ± 11.38, decode 15.86 ± 3.66, a slowdown attributed to this shared VM's ~1.5 effective CPUs). Greedy output was **identical to Verum token-for-token over all 128 generated tokens**. Full methodology, environment, per-run numbers, and reproduction commands: [BENCHMARKS.md](./BENCHMARKS.md).
 
 ## Companion verification tools
 
@@ -79,7 +79,7 @@ CI (`.github/workflows/ci.yml`) runs on push/PR to `main`/`master`: Ubuntu gcc, 
 
 - **CPU path: built, tested, and benchmarked** — see [BENCHMARKS.md](./BENCHMARKS.md) for the measured numbers and methodology.
 - **Real-GPU execution is unverified.** The universal GPU path has so far been exercised only through the project's own driver code paths, not on GPU hardware; GPU performance numbers remain to be run on real GPUs.
-- **llama.cpp head-to-head: in progress.** The comparison table in BENCHMARKS.md will be filled in when both engines have been measured under matched conditions.
+- **llama.cpp head-to-head: complete.** Under the matched conditions in BENCHMARKS.md, llama.cpp is ~3.8× faster on decode than Verum's CPU reference path. Optimizing Verum's CPU path is the open work.
 - The JIT specializer's in-exe compile step on Windows needs a MinGW compiler on PATH.
 - LLM-authored kernel candidates are not yet done.
 

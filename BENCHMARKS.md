@@ -56,10 +56,54 @@ decode rate.
 
 ## vs. llama.cpp
 
-| Model | Quant | Verum decode (tok/s) | llama.cpp decode (tok/s) | Verum commit | llama.cpp commit | Notes |
-|---|---|---|---|---|---|---|
+Completed 2027-01-02. Same model (SmolLM2-360M-Instruct Q8_0 GGUF),
+measured with `llama-bench` at pp117 / tg128 (117-token prefill,
+128-token generation) — the same prompt lengths as the Verum figures
+above. llama.cpp commit `87ef659` (`87ef6595c49b65301640336671e7324e366ea6ef`).
 
-Comparison in progress.
+| Engine | Threads | Prefill pp117 (tok/s) | Decode tg128 (tok/s) | Peak RSS |
+|---|---|---|---|---|
+| Verum (`--cpu` path) | 1 | 10.4 | **9.0** (median of 3 runs: 8.4 / 9.0 / 9.5) | ~406–409 MiB |
+| llama.cpp @ `87ef659` | 1 | 82.19 ± 10.54 | 34.60 ± 2.47 | 733.9 MiB (see RSS note) |
+| llama.cpp @ `87ef659` | 4 | 78.07 ± 11.38 | 15.86 ± 3.66 | — |
+
+At matched single-thread conditions (-t 1), llama.cpp decodes ~3.8×
+faster (34.60 vs 9.0 tok/s) and prefills ~7.9× faster (82.19 vs
+10.4 tok/s) than Verum's CPU reference path.
+
+Methodology notes for this comparison:
+
+- **Build asymmetry, stated plainly:** llama.cpp was built as a Release
+  build whose `system_info` reports AVX2/AVX-512 kernels and Q8_0
+  repacking. Verum was built with its Makefile defaults (see
+  Environment) — **no `-march=native`**. The speed comparison therefore
+  favors llama.cpp on instruction-set grounds as well as maturity
+  grounds; it is a reference-path-vs-optimized-engine comparison, not a
+  like-for-like kernel comparison.
+- **The -t 4 row is an artifact of this machine:** -t 4 decode
+  (15.86 tok/s) is *slower* than -t 1 (34.60 tok/s) because the VM
+  exposes 4 vCPUs but only ~1.5 effective (shared physical) CPUs, so
+  extra threads mostly contend. On real 4-core hardware the -t 4 row
+  would be expected to beat -t 1. The -t 1 row is the comparison of
+  record.
+- **Peak RSS is not like-for-like:** llama.cpp memory-maps the 386 MB
+  model; the 733.9 MiB figure (measured by the same timing runner on
+  the `llama-completion` correctness run, -t 1) counts resident file
+  pages of that mmap as they are touched. Verum's ~406–409 MiB is its
+  own loaded footprint. The numbers are reported as measured; they do
+  not mean llama.cpp "uses 1.8× the memory" in any portable sense.
+- **Correctness: identical output.** llama.cpp raw completion (greedy,
+  `--temp 0`, same prompt, run via `llama-completion -no-cnv`) and
+  Verum generated **identical text over all 128 generated tokens** —
+  same first token, same repetition loop, same truncation point at the
+  128-token cap; a programmatic diff of the two generated texts matched
+  exactly (the only byte difference in the raw extracts was one
+  trailing newline from log formatting, not a generated token). Note
+  on method: at this llama.cpp commit, `llama-cli` is a chat program
+  and applied the model's chat template to the prompt, which is not
+  comparable to Verum's raw completion — the cross-check was therefore
+  run with `llama-completion -no-cnv` (same engine and sampler,
+  conversation mode explicitly disabled).
 
 ## Methodology
 
