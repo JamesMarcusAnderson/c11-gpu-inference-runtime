@@ -1,4 +1,4 @@
-
+#!/usr/bin/env python3
 """Verum automated self-learning daemon.
 
 Start it once, it keeps learning on its own — no human trigger per cycle.
