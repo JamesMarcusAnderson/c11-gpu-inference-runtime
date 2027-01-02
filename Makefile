@@ -146,3 +146,5 @@ test: $(BIN) $(MODEL_TEST)
 
 test-d: $(BIN) $(HOT_REF_SO)
 	sh tools/run_phase_d_demo.sh
+autonomy:
+	sh autonomy/run.sh

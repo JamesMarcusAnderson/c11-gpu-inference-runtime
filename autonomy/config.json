@@ -1,0 +1,1 @@
+{"gate_cmd":["make","test"],"max_generations":4,"repo":"c11-gpu-inference-runtime","wall_clock_s":1800}

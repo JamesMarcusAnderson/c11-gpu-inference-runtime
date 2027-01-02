@@ -1,0 +1,11 @@
+Makefile
+autonomous-best.txt
+vbs-loop.jsonl
+autonomy/gate.py
+autonomy/derive.py
+autonomy/config.json
+autonomy/protected.txt
+autonomy/protected.sha256
+autonomy/fixtures/good/AUTONOMY.md
+autonomy/fixtures/protected/Makefile
+autonomy/fixtures/selfedit/autonomy/loop.py
